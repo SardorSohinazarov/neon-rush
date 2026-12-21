@@ -71,7 +71,7 @@ function reshape(hit){
  }
 }
 function steerAngle(){
- return -steer*.55/(1+(Math.abs(v)/10)**2)
+ return -steer*.55/(1+(Math.abs(v)/14)**2)
 }
 function tyreAngle(x,z){
  const angle=steerAngle()

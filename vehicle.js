@@ -65,7 +65,7 @@ function makeVehicle(){
   const gas=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')
   const turn=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')
   const brake=keys.has('Space'),speed=Math.abs(v),damp=T.MathUtils.damp
-  steer=damp(steer,turn,turn*steer<0?12:turn?7:10,dt)
+  steer=damp(steer,turn,turn*steer<0?12:10,dt)
   slip=damp(slip,brake?1:0,brake?16:7,dt)
   const grounded=wheels[1].grounded||wheels[3].grounded
   engine.burnout=grounded&&gas>0&&brake&&speed<2&&v>=-.2
