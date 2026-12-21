@@ -1,0 +1,6 @@
+/*.png
+/test-edge/
+*-test.html
+*-result.txt
+node_modules/
+.env*

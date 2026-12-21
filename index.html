@@ -1,0 +1,64 @@
+<!doctype html><html lang="uz"><meta charset="utf-8"><title>Neon Rush</title>
+<style>
+body{margin:0;background:#17112d;color:white;font: bold 14px Arial;overflow:hidden}
+header,footer,aside{position:absolute;left:4vw;letter-spacing:2px;text-shadow:0 2px 8px #110824}
+header{top:6vh;font:italic 900 30px Arial;letter-spacing:-1px}
+b{color:#57fff5}small{display:block;font: bold 11px Arial;letter-spacing:4px;margin-top:6px}
+footer{bottom:6vh;font-size:13px;letter-spacing:1px}
+aside{left:auto;right:4vw;bottom:5vh;font-style:italic;text-align:right}
+strong{font:italic 900 68px Arial;letter-spacing:-3px}
+#bar{height:5px;background:#57fff5;transform-origin:left;box-shadow:0 0 12px cyan}
+#cab{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#cab svg{position:absolute;width:100%;height:100%}
+#cab #wheel{width:66vh;height:66vh;left:50%;bottom:-30.5vh;margin-left:-33vh;filter:drop-shadow(0 4px 7px #000)}
+#cluster{position:absolute;width:42vh;height:18vh;bottom:9vh;left:50%;transform:translateX(-50%);background:linear-gradient(#191b26,#050609);border-radius:45% 45% 10% 10%;box-shadow:0 -1vh 1vh #080812}
+.mirror{position:absolute;top:49%;width:15vw;aspect-ratio:2.1;border:.8vh solid #11121d;border-top-color:#414051;box-shadow:0 .7vh 0 #070711,0 1vh 2vh #0009;overflow:hidden;border-radius:24% 45% 26% 30%}
+.mirror canvas{width:100%;height:100%;transform:scaleX(-1)}
+.mirror:after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,#c3eaff42,transparent 55%,#13213d33);box-shadow:inset 0 0 1vh #0009}
+#left{left:1%}#right{right:1%;border-radius:45% 24% 30% 26%}
+body.inside #speed,body.inside #bar{display:none}
+body.inside aside{font-size:0}
+body.inside #drift{font-size:16px}
+body.inside footer{bottom:2vh;font-size:clamp(10px,1.5vh,14px);max-width:calc(45vw - 33vh);line-height:1.7;letter-spacing:0}
+body.inside aside{bottom:3vh;right:9vw}
+body.inside strong{font-size:7vh}
+#transmission{color:#57fff5;letter-spacing:1px;font-size:14px}body.inside #transmission{display:none}footer{max-width:68vw;line-height:1.7}</style>
+<div id="cab" hidden>
+<svg viewBox="0 0 1200 600" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="dash" x2="0" y2="1">
+   <stop stop-color="#514968"/><stop offset=".28" stop-color="#211f34"/><stop offset="1" stop-color="#090a12"/>
+  </linearGradient>
+ </defs>
+ <path fill="#10111b" d="M0 0H1200V455L1144 438 1030 37Q590 5 170 37L56 438 0 455Z"/>
+ <path fill="#39364d" d="M0 0H150L0 413ZM1200 0H1050L1200 413Z"/>
+ <path fill="#0f889f" d="M115 446L297 407Q600 395 903 407L1085 446Z"/>
+ <path fill="#2ccada" d="M205 440L320 406 345 405 285 440ZM995 440L880 406 855 405 915 440Z"/>
+ <path fill="url(#dash)" d="M0 406Q600 459 1200 406V600H0Z"/>
+ <path fill="#0b0c17" d="M0 500L344 510 413 447Q600 421 787 447L856 510 1200 500V600H0Z"/>
+ <path fill="none" stroke="#31d9cf" stroke-width="2" d="M0 500L344 510 413 447Q600 421 787 447L856 510 1200 500"/>
+ <path fill="none" stroke="#060813" stroke-width="8" d="M110 451l170 8m-170 6 170 8m640-14 170-8m-170 22 170-8"/>
+</svg>
+<div class="mirror" id="left"><canvas width="294" height="140"></canvas></div>
+<div class="mirror" id="right"><canvas width="294" height="140"></canvas></div>
+<canvas id="cluster" width="840" height="360"></canvas>
+<svg id="wheel" viewBox="-110 -110 220 220">
+ <defs>
+ <linearGradient id="leather" x2="0" y2="1"><stop stop-color="#474653"/><stop offset=".12" stop-color="#20202a"/><stop offset=".55" stop-color="#090a11"/><stop offset="1" stop-color="#363743"/></linearGradient>
+ <linearGradient id="chrome"><stop stop-color="#484858"/><stop offset=".5" stop-color="#d7dbdf"/><stop offset="1" stop-color="#555667"/></linearGradient>
+ </defs>
+ <circle r="96" stroke="#080910" stroke-width="24" fill="none"/>
+ <circle r="96" stroke="url(#leather)" stroke-width="21" fill="none"/>
+ <circle r="87" stroke="#a05f66" stroke-width=".9" stroke-dasharray="2 1.5" fill="none"/>
+ <path fill="url(#chrome)" d="M-94 -12L0 0 94 -12 94 6 28 23 11 95H-11L-28 23 -94 6Z"/>
+ <path fill="#171821" d="M-91 -10L0 2 91 -10 82 4 0 17 -82 4Z"/>
+ <circle r="30" fill="url(#leather)" stroke="#070912" stroke-width="3"/>
+ <path stroke="#57fff5" stroke-width="6" d="M0 -106V-86M-12 5l6-10m4 10 6-10m4 10 6-10"/>
+</svg>
+</div>
+<header>NEON <b>RUSH</b><small>01 / ERKIN HAYDASH</small></header>
+<footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>T</b> Tramplin　 <b>Y</b> Yonlama　 <b>R</b> Tiklash</footer>
+<aside><small id="transmission"></small><b id="drift" hidden>DRIFT</b><br><strong id="speed">000</strong> KM/H<div id="bar"></div></aside>
+<script src="three.min.js"></script><script src="cannon.js"></script><script src="powertrain.js"></script><script src="vehicle.js"></script><script src="coupe.js"></script><script src="game.js"></script></html>
+
+
