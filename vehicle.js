@@ -33,7 +33,7 @@ function makeVehicle(){
   strip(s*1.92,.16,0,.16,.04,10,0x42fff5)
   for(let i=-3;i<=3;i+=2)strip(.78*s,.165,i,1.85,.03,.26,0xffc040).rotation.y=-s*.49
  }
- const mass=1450,height=.62
+ const mass=1435,height=.62
  const chassis=new C.Body({mass,collisionFilterGroup:2,angularDamping:.22,linearDamping:.001})
  chassis.addShape(new C.Box(new V(1.03,.32,2.15)),new V(0,-.07,0))
  chassis.addShape(new C.Box(new V(.84,.26,1.09)),new V(0,.49,.14))
@@ -52,13 +52,15 @@ function makeVehicle(){
   hit={speed,X:point.x,Y:point.y,Z:point.z,nx:n.x,nz:n.z,localX:local.x,localZ:local.z,inX:normal.x,inZ:normal.z}
  })
  for(const w of wheels)w.ray=new C.RaycastResult()
+ let wingAngle=0
  function resetBody(X,Z){
+  wingAngle=0
   chassis.position.set(X,height,Z)
   chassis.quaternion.set(0,0,0,1)
   for(const a of [chassis.velocity,chassis.angularVelocity,chassis.force,chassis.torque])a.setZero()
   chassis.aabbNeedsUpdate=true
   chassis.wakeUp()
-  for(const w of wheels){w.pivot.position.y=tyreRadius;w.omega=0;w.grounded=false}
+  for(const w of wheels){w.pivot.position.y=w.radius;w.omega=0;w.grounded=false}
  }
  function step(dt){
   if(dt<=0)return
@@ -71,6 +73,11 @@ function makeVehicle(){
   engine.burnout=grounded&&gas>0&&brake&&speed<2&&v>=-.2
   const drive=engine.step(dt,v,gas,brake,grounded,engine.burnout)
   const stopping=engine.braking
+  // Approximate active aero and load-sensitive rear differential.
+  const cruise=T.MathUtils.smoothstep(speed,16,65)
+  const airBrake=stopping?T.MathUtils.smoothstep(speed,15,38):0
+  wingAngle=damp(wingAngle,.04+.15*cruise+.54*airBrake,6,dt)
+  const rearLoad=wheels[1].load+wheels[3].load
   const traction=1-.56*Math.min(1,Math.abs(steer)*speed/8)
   const up=chassis.vectorToWorldFrame(new V(0,1,0))
   let contacts=0
@@ -84,12 +91,13 @@ function makeVehicle(){
    world.raycastClosest(start,end,{collisionFilterMask:1,skipBackfaces:true},ray)
    const n=ray.hitNormalWorld
    w.grounded=ray.hasHit&&n.dot(up)>.45
+   const priorLoad=w.load
    w.load=0
    pivot.position.y=.20
    if(w.grounded){
     const p=ray.hitPointWorld,vel=chassis.getVelocityAtWorldPoint(p,new V())
     const distance=ray.distance
-    pivot.position.y=T.MathUtils.clamp(height+.21-distance+tyreRadius,.2,.58)
+    pivot.position.y=T.MathUtils.clamp(height+.21-distance+w.radius,.2,.58)
     // Static compression supports one quarter of the car. Damping uses
     // contact velocity rather than a length difference on landing.
     const load=T.MathUtils.clamp(mass*9.81/4+41000*(.83-distance)-4200*vel.dot(n),0,32000)
@@ -99,23 +107,24 @@ function makeVehicle(){
     const right=forward.cross(n);right.normalize()
     n.cross(right,forward)
     const along=vel.dot(forward),across=vel.dot(right)
-    const grip=load*1.34,lock=front?0:slip
+    const grip=load*1.45,lock=front?0:slip
     const resistance=.16
-    let push=(front?0:drive*.5*traction)-Math.tanh(along*4)*(mass*resistance/4+
-      (stopping?mass*13*(front ? .33 : .17):0)+lock*grip*.84)
+    const split=rearLoad>0?T.MathUtils.clamp(priorLoad/rearLoad,.3,.7):.5
+    let push=(front?0:drive*split*traction)-Math.tanh(along*4)*(mass*resistance/4+
+      (stopping?mass*14.5*(front ? .33 : .17):0)+lock*grip*.84)
     if(engine.burnout)push=-Math.tanh(along*5)*grip*.8
     push=T.MathUtils.clamp(push,-grip*.96,grip*.96)
     const available=Math.sqrt(grip*grip-push*push)*(1-.78*lock)
     const side=-available*Math.tanh((front?8:10)*across/Math.max(3,Math.abs(along)))
     const force=n.scale(load).vadd(forward.scale(push)).vadd(right.scale(side))
     chassis.applyForce(force,p.vsub(chassis.position))
-    w.omega=engine.burnout&&!front?engine.rpm*Math.PI/(30*engine.ratio()):along*(1-lock)/tyreRadius
+    w.omega=engine.burnout&&!front?engine.rpm*Math.PI/(30*engine.ratio()):along*(1-lock)/w.radius
    }else w.omega*=Math.exp(-dt*.3)
    wheel.rotation.x=(wheel.rotation.x-w.omega*dt)%(2*Math.PI)
   }
   const velocity=chassis.velocity
-  chassis.applyForce(velocity.scale(-.52*velocity.length()))
-  if(contacts>=3)chassis.applyForce(up.scale(-.55*v*v)) // downforce
+  chassis.applyForce(velocity.scale(-(.38+.1*wingAngle)*velocity.length()))
+  if(contacts>=3)chassis.applyForce(up.scale(-(.42+wingAngle)*v*v)) // downforce
   if(contacts>=3){
    const rate=chassis.angularVelocity.dot(up)
    chassis.torque.vadd(up.scale(-mass*3.6*rate*(1-slip)),chassis.torque)
@@ -130,7 +139,7 @@ function makeVehicle(){
   heading=yaw-T.MathUtils.clamp(angle,-.9,.9)
   drifting=engine.burnout||contacts>=2&&Math.abs(lateral)>2.4&&Math.abs(angle)>.17
  }
- return {chassis,step,resetBody,height}
+ return {get wingAngle(){return wingAngle},chassis,step,resetBody,height}
 }
 
 

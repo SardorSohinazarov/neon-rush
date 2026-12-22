@@ -19,3 +19,8 @@ Telefonda saytni ochib, telefonni yoniga burang. Chapdagi strelkalar rulni boshq
 O‘yin salon ichidan boshlanadi. Atrofga qarash yoki tashqi kamerada mashinani aylantirib ko‘rish uchun sichqoncha bilan sudrang.
 
 Three.js r160 va cannon-es 0.20.0 kutubxonalari loyiha bilan birga tarqatiladi. Litsenziyalar three-LICENSE.txt va cannon-LICENSE.txt fayllarida.
+
+## Koenigsegg Agera RS
+[Koenigsegg Agera RS](https://sketchfab.com/3d-models/koenigsegg-agera-rs-a30e098257254fcfa1323f2841e26d13) by [RongstadJ](https://sketchfab.com/RongstadJ), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Adapted for Neon Rush with compressed textures, rescaled geometry, articulated wheels and spoiler, and brake lighting.
+Rebuild the offline asset with Node and sharp installed using `node pack-agera.cjs koenigsegg_agera_rs.glb`.

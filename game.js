@@ -64,9 +64,9 @@ scene.add(car)
 const panels=[]
 const wheels=[],tyreRadius=.39
 const shadow=buildCoupe(T,car,panels,wheels,tyreRadius)
-panels.splice(0,panels.length,...batchMeshes(T,car,[shadow,...wheels.map(w=>w.pivot)]))
-for(const {wheel} of wheels)batchMeshes(T,wheel)
+panels.splice(0,panels.length,...batchMeshes(T,car,[shadow,car.userData.wing,...wheels.map(w=>w.pivot)]))
 const interior=buildInterior(T,car,touchDevice)
+const agera=installAgera(T,car,wheels,panels,interior)
 // Bake each panel into car space so adjoining surfaces crease together.
 for(const m of panels){
  m.updateMatrix()
@@ -196,7 +196,7 @@ function updateEngine(dt,t){
  readout.textContent=(engine.gear?(engine.manual?'M':'D')+engine.gear:'R')+'  ·  '+Math.round(engine.rpm/10)*10+' RPM'
  if(!audio)return
  motor.frequency.setTargetAtTime(rpm/120,t,.03)
- tone.frequency.setTargetAtTime((420+rev*2500+load*1500)*(inside?.62:1),t,.06)
+ tone.frequency.setTargetAtTime((420+rev*2500+load*1050+engine.boost*650)*(inside?.62:1),t,.06)
  exhaust.gain.setTargetAtTime(.07+load*.17+rev*.12,t,.06)
  const level=(.046+rev*.08+load*.125)*(1-.6*engine.shift/.24)
  engineGain.gain.setTargetAtTime(muted?0:level,t,.045)
@@ -224,11 +224,10 @@ function startSound(){
   if(q===24)whine=filter.frequency
   noise.connect(filter).connect(mix).connect(volume)
  }
- // Ten cylinders fire five times per turn. The oscillator runs at half engine
- // speed, so its 10th harmonic is the firing note and the 5th is each bank.
+ // Four V8 firing pulses per revolution at the eighth harmonic.
  motor=audio.createOscillator()
  const harmonics=new Float32Array(41)
- for(const [n,a] of [[1,.05],[2,.09],[3,.05],[5,.42],[7,.06],[10,1],[12,.07],[15,.38],[20,.62],[25,.2],[30,.34],[35,.1],[40,.16]])harmonics[n]=a
+ for(const [n,a] of [[1,.06],[2,.22],[3,.09],[4,.56],[6,.24],[8,1],[10,.16],[12,.38],[16,.54],[20,.21],[24,.28],[32,.15],[40,.09]])harmonics[n]=a
  motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics))
  motor.frequency.value=8
  tone=audio.createBiquadFilter()
@@ -378,6 +377,7 @@ reset()
 let inside=true
 let orbit=0,dragX=null,dragY=0,zoom=0,tilt=0
 function seat(){
+ agera.seat(inside)
  document.body.classList.toggle('inside',inside)
  car.userData.glass.visible=!inside // nearly invisible from the seat, but costly to fill
  for(const glass of interior.side)glass.visible=inside
@@ -408,6 +408,7 @@ onkeydown=e=>{
  press(e)
 }
 function press(e){
+ document.querySelector('footer').hidden=true
  if(!e.repeat&&e.code==='KeyM')engine.manual=!engine.manual
  if(!e.repeat&&engine.manual&&['KeyQ','KeyE'].includes(e.code))
   engine.change(engine.gear+(e.code==='KeyE'?1:-1),v)
@@ -483,12 +484,12 @@ function blocked(X,Z,r){
 const instruments=interior.screen.getContext('2d')
 let clusterState='',clusterTime=0,mirrorFrame=0,mirrorIndex=0
 function cockpit(speed,dt){
- interior.wheel.rotation.z=steerAngle()*240*Math.PI/180
+ interior.wheel.rotation.z=steerAngle()/.55*1.35*Math.PI*2
  clusterTime-=dt
  if(clusterTime<=0){
   clusterTime=1/30
   const now={rpm:Math.round(engine.rpm/40)*40,redline:engine.redline,gear:engine.gear,manual:engine.manual,
-   speed:Math.round(speed*3.6)/3.6,boost:Math.round(engine.throttle*50)/50,brake:engine.braking?1:Math.round(slip*50)/50}
+   speed:Math.round(speed*3.6)/3.6,boost:Math.round(engine.boost*50)/50,brake:engine.braking?1:Math.round(slip*50)/50}
   const state=JSON.stringify(now)
   if(state!==clusterState||now.rpm>engine.redline-300){
    clusterState=state
@@ -554,7 +555,8 @@ function frame(){
  effects(dt)
  driftLabel.hidden=!drifting
  if(dragX===null){orbit=T.MathUtils.damp(orbit,0,6,dt);tilt=T.MathUtils.damp(tilt,0,6,dt)}
- car.userData.tail.color.setHex(engine.braking||keys.has('Space')?0xff6873:0xe40d34)
+ car.userData.wing.rotation.x=-vehicle.wingAngle
+ agera.brake(engine.braking||keys.has('Space'))
  const speed=Math.hypot(v,lateral)
  const view=followCamera(dt,speed)
  const sx=Math.sin(view),cz=Math.cos(view)
@@ -569,22 +571,22 @@ function frame(){
   // The head lags the body, looks into the bend and picks up engine and road buzz.
   const t=performance.now()/1000,buzz=.00022+.0009*engine.throttle*engine.rpm/engine.redline+.0011*Math.min(1,speed/70)
   rig.look=T.MathUtils.damp(rig.look,steerAngle()*.42*Math.min(1,speed/6),4,dt)
-  camera.position.set(-.38-.034*rig.bank+buzz*Math.sin(t*71),1.128+buzz*Math.sin(t*93)-.008*Math.abs(rig.surge),.2+.05*rig.surge)
+  camera.position.set(-.38-.034*rig.bank+buzz*Math.sin(t*71),1.098+buzz*Math.sin(t*93)-.008*Math.abs(rig.surge),.305+.036*rig.surge)
    .applyQuaternion(car.quaternion).add(car.position)
   camera.quaternion.copy(car.quaternion)
-  camera.rotateY(orbit+rig.look)
-  camera.rotateX(-.10+tilt-.02*rig.surge)
+  camera.rotateY(orbit+rig.look-.064)
+  camera.rotateX(-.175+tilt+.02*rig.surge)
   camera.rotateZ(-.026*rig.bank)
  }else{
  const inspecting=dragX!==null||Math.abs(orbit)>.01
  zoom=T.MathUtils.damp(zoom,inspecting?1:0,9,dt)
- let d=7.3-2*zoom+.34*rig.surge*(1-zoom)
+ let d=7.3-2.75*zoom+.34*rig.surge*(1-zoom)
  for(let i=1;i<=d;i+=.25){
   if(blocked(x+i*sx,z+i*cz,.4)){d=i-.25;break}
  }
  rig.distance=Math.min(d,T.MathUtils.damp(rig.distance,d,7,dt))
  d=rig.distance
- camera.position.set(x+d*sx,(3.8-1.95*zoom)+base,z+d*cz)
+ camera.position.set(x+d*sx,(3.8-2.31*zoom)+base,z+d*cz)
  const look=d*(1-zoom)
  camera.lookAt(x-look*sx,.65+base,z-look*cz)
  camera.rotateZ(-.027*rig.bank*(1-zoom))

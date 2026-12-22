@@ -29,12 +29,24 @@ function buildInterior(T,car,touch){
  weave.colorSpace=T.SRGBColorSpace
  const standard=o=>new T.MeshStandardMaterial({side:T.DoubleSide,...o})
  const leather=standard({color:0x34343b,roughness:.58,bumpMap:grain,bumpScale:.6})
- const suede=standard({color:0x26262c,roughness:.95})
- const accent=standard({color:0x0d6f7c,roughness:.6,bumpMap:grain,bumpScale:.6})
+ const suede=standard({color:0x41434a,roughness:.93,bumpMap:grain,bumpScale:.14})
+ const accent=standard({color:0x144896,roughness:.6,bumpMap:grain,bumpScale:.6})
  const carbon=new T.MeshPhysicalMaterial({map:weave,roughness:.42,metalness:.25,clearcoat:1,clearcoatRoughness:.12,side:T.DoubleSide})
- const metal=standard({color:0xa9adb5,roughness:.28,metalness:1})
+ // A small studio reflection map keeps machined edges visible in the dark cabin.
+ const reflections=canvasTexture(256,128,g=>{
+  const sky=g.createLinearGradient(0,0,0,128)
+  for(const [p,c] of [[0,'#151622'],[.35,'#313245'],[.48,'#10111c'],[.54,'#d3dff6'],[.62,'#444758'],[.82,'#ffffff'],[1,'#667089']])sky.addColorStop(p,c)
+  g.fillStyle=sky;g.fillRect(0,0,256,128)
+  for(const x of [24,96,172,218]){
+   g.fillStyle='#eef4ff';g.fillRect(x,38,9,54)
+   g.fillStyle='#141522';g.fillRect(x+10,38,6,54)
+  }
+ })
+ reflections.mapping=T.EquirectangularReflectionMapping
+ reflections.colorSpace=T.SRGBColorSpace
+ const metal=standard({color:0xcdd3dc,roughness:.21,metalness:.89,envMap:reflections,envMapIntensity:1.8})
  const plastic=standard({color:0x15151a,roughness:.5})
- const stitch=standard({color:0x36c9cf,roughness:.8})
+ const stitch=standard({color:0x135db9,roughness:.8})
  const carpet=standard({color:0x0b0b0e,roughness:1})
  function add(g,m,x=0,y=0,z=0,parent=cabin){
   const mesh=new T.Mesh(g,m)
@@ -85,13 +97,30 @@ function buildInterior(T,car,touch){
  dash(carbon,[[-.455,.862],[-.462,.845],[-.47,.80]])
  dash(leather,[[-.47,.80],[-.462,.785],[-.475,.74],[-.53,.62],[-.6,.45],[-.64,.27]])
  dash(stitch,[[-.4525,.866],[-.4505,.8635],[-.4525,.861]])
- // Vents
- for(const x of [-.79,-.09,.13,.79]){
-  const depth=-.452-.075*(x/.9)**4
-  pad(metal,x,.829,depth-.012,.13,.052,.03,.012)
-  pad(plastic,x,.829,depth-.007,.118,.041,.03,.01)
-  for(const y of [-.011,0,.011])pad(metal,x,.829+y,depth+.008,.104,.0025,.008,.001)
+ // Twin spun aluminium vents above the centre stack
+ function disc(parent,m,r,x,y,z,d=.008){
+  return add(new T.CylinderGeometry(r,r,d,48).rotateX(Math.PI/2),m,x,y,z,parent)
  }
+ function ring(parent,m,r,width,x,y,z){
+  return add(new T.TorusGeometry(r,width,10,56),m,x,y,z,parent)
+ }
+ for(const x of [-.772,-.054,.054,.772]){
+  const vent=new T.Group()
+  cabin.add(vent)
+  vent.position.set(x,Math.abs(x)>.5?.83:.909,Math.abs(x)>.5?-.49:-.424)
+  vent.rotation.x=-.24
+  disc(vent,metal,.050,0,0,-.022,.063)
+  disc(vent,plastic,.045,0,0,.009)
+  ring(vent,metal,.046,.003,0,0,.014)
+  for(let i=-2;i<=2;i++)pad(suede,0,i*.014,.015,2*Math.sqrt(.043**2-(i*.014)**2),.003,.006,.001,vent)
+  pad(metal,0,0,.02,.023,.004,.006,.001,vent)
+ }
+ tube(stitch,.003,[[.13,.754,-.447],[.159,.852,-.449],[.24,.88,-.45],[.57,.88,-.463],[.72,.866,-.49]])
+ const signature=canvasTexture(512,128,g=>{
+  g.fillStyle='#ffca61';g.font='italic bold 94px Georgia';g.textAlign='center';g.fillText('Agera',256,91)
+ })
+ signature.colorSpace=T.SRGBColorSpace
+ add(new T.PlaneGeometry(.174,.044),new T.MeshBasicMaterial({map:signature,transparent:true}),.42,.787,-.451)
  // Digital cluster under a curved cowl
  const screen=document.createElement('canvas')
  // Software canvas: uploading it avoids a costly GPU read-back.
@@ -102,7 +131,7 @@ function buildInterior(T,car,touch){
  screenTexture.generateMipmaps=false
  screenTexture.minFilter=T.LinearFilter
  const binnacle=new T.Group()
- binnacle.position.set(-.38,.886,-.437)
+ binnacle.position.set(-.38,.891,-.437)
  binnacle.rotation.x=-.3
  cabin.add(binnacle)
  pad(plastic,0,0,-.022,.335,.15,.035,.02,binnacle)
@@ -114,10 +143,11 @@ function buildInterior(T,car,touch){
   cowl.push([[x,y-.045,-.66],[x,y-.012,-.58],[x,y,-.46],[x,y-.002,-.395],[x+.012*Math.cos(a),y-.012,-.40]])
  }
  loft(suede,cowl)
+ tube(accent,.005,cowl.map(r=>r[4]))
  tube(stitch,.0014,cowl.map(r=>[r[3][0],r[3][1]+.003,r[3][2]-.006]))
  // Steering wheel; its own +Z points at the driver.
  const column=new T.Group()
- column.position.set(-.38,.838,-.285)
+ column.position.set(-.38,.822,-.285)
  column.rotation.x=-.36
  cabin.add(column)
  add(new T.CylinderGeometry(.036,.045,.17,24).rotateX(Math.PI/2),plastic,0,0,-.11,column)
@@ -133,34 +163,29 @@ function buildInterior(T,car,touch){
   rim.push([x,Math.max(-.138-.01*Math.cos(x*9),.172*Math.cos(a)),0])
  }
  const rimCurve=new T.CatmullRomCurve3(rim.map(p=>new T.Vector3(...p)),true)
- add(new T.TubeGeometry(rimCurve,160,.0155,14,true),suede,0,0,0,wheel)
+ add(new T.TubeGeometry(rimCurve,160,.0155,14,true),carbon,0,0,0,wheel)
  tube(stitch,.0011,rim.map(([x,y])=>[x*.918,y*.918,.0075]),true,wheel)
- const stripe=add(new T.TorusGeometry(.172,.0162,14,8,.12),accent,0,0,0,wheel)
- stripe.rotation.z=Math.PI/2-.06
  for(const s of [-1,1]){
   // Thumb rests, spokes, controls and paddles
   const grip=[]
-  for(let i=0;i<=8;i++){const a=1.05+i*.12;grip.push([s*.177*Math.sin(a),.170*Math.cos(a),.004])}
-  tube(leather,.0195,grip,false,wheel)
+  for(let i=0;i<=8;i++){const a=.75+i*.19;grip.push([s*.177*Math.sin(a),.170*Math.cos(a),.004])}
+  tube(suede,.021,grip,false,wheel)
   const spoke=pad(carbon,s*.105,.004,.002,.12,.044,.014,.006,wheel)
   spoke.rotation.z=s*.1
   pad(plastic,s*.083,.006,.0125,.044,.031,.01,.004,wheel)
   for(const y of [-.007,.007])for(const x of [-.01,.01])
    add(new T.CylinderGeometry(.0042,.0042,.005,14).rotateX(Math.PI/2),metal,s*.083+x,.006+y,.019,wheel)
-  const paddle=pad(carbon,s*.112,.045,-.032,.05,.125,.006,.003,wheel)
+  const paddle=pad(metal,s*.114,.028,-.034,.022,.133,.006,.003,wheel)
   paddle.rotation.z=-s*.24
  }
- pad(carbon,0,-.088,0,.052,.11,.012,.005,wheel)
- add(new T.CylinderGeometry(.052,.057,.03,40).rotateX(Math.PI/2),leather,0,0,.004,wheel)
- add(new T.TorusGeometry(.051,.002,8,40),metal,0,0,.019,wheel)
- const badge=canvasTexture(128,128,g=>{
-  g.fillStyle='#0b0c11';g.fillRect(0,0,128,128)
-  g.fillStyle='#57fff5';g.font='italic 900 56px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('NR',62,66)
- })
- badge.colorSpace=T.SRGBColorSpace
- add(new T.CircleGeometry(.022,32),standard({map:badge,roughness:.3}),0,0,.0195,wheel)
- for(const [s,color] of [[-1,0xd12b2b],[1,0x1f7f8c]])
-  add(new T.CylinderGeometry(.0095,.0105,.012,20).rotateX(Math.PI/2),standard({color,roughness:.4}),s*.034,-.05,.012,wheel)
+ disc(wheel,plastic,.074,0,0,.008,.037)
+ disc(wheel,leather,.068,0,0,.029)
+ ring(wheel,metal,.068,.0018,0,0,.033)
+ ring(wheel,leather,.060,.001,0,0,.034)
+ for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+  if(i*i+j*j<13)disc(wheel,leather,.0025,i*.009,j*.009,.034,.002)
+ }
+ pad(metal,0,-.143,.011,.093,.014,.021,.006,wheel)
  // Console and touch screen
  const spine=[]
  for(const [z,y,w] of [[-.5,.74,.15],[-.36,.665,.145],[-.2,.60,.135],[.1,.565,.125],[.45,.57,.125],[.76,.60,.13]])
@@ -174,20 +199,34 @@ function buildInterior(T,car,touch){
   g.strokeStyle='#57fff5';g.lineWidth=8;g.beginPath();g.moveTo(300,h);g.lineTo(300,246);g.lineTo(460,246);g.lineTo(460,60);g.stroke()
   g.fillStyle='#ff4f8d';g.beginPath();g.moveTo(300,262);g.lineTo(282,304);g.lineTo(300,294);g.lineTo(318,304);g.fill()
   g.fillStyle='#101623';g.fillRect(0,0,w,54)
-  g.fillStyle='#e9f6ff';g.font='bold 25px Arial';g.fillText('NEON RUSH',22,36);g.fillStyle='#57fff5';g.fillText('SPORT',530,36)
+  g.fillStyle='#e9f6ff';g.font='bold 25px Arial';g.fillText('AGERA   /   V8',22,36);g.fillStyle='#57fff5';g.fillText('SPORT',530,36)
  })
  media.colorSpace=T.SRGBColorSpace
  const tablet=new T.Group()
- tablet.position.set(.02,.742,-.415);tablet.rotation.x=-.42
+ tablet.position.set(0,.727,-.237)
+ tablet.rotation.x=-.85
  cabin.add(tablet)
- pad(plastic,0,0,-.01,.235,.15,.016,.008,tablet)
- add(new T.PlaneGeometry(.219,.134),new T.MeshBasicMaterial({map:media,toneMapped:false}),0,0,-.0008,tablet)
- // Start button and drive selector
- const guard=add(new T.TorusGeometry(.021,.004,10,30).rotateX(Math.PI/2),metal,0,.622,-.225)
- guard.rotation.x=.22
- add(new T.CylinderGeometry(.018,.018,.014,30),standard({color:0xb71922,roughness:.35,emissive:0x5a0508}),0,.620,-.225).rotation.x=.22
- for(let i=-1;i<=1;i++)pad(metal,i*.052,.590,-.1,.036,.016,.03,.005)
- pad(suede,0,.60,.3,.19,.06,.3,.025)
+ pad(carbon,0,0,-.023,.246,.463,.052,.019,tablet)
+ pad(metal,0,0,.004,.214,.43,.012,.005,tablet)
+ pad(plastic,0,.125,.011,.184,.135,.008,.004,tablet)
+ add(new T.PlaneGeometry(.175,.122),new T.MeshBasicMaterial({map:media,toneMapped:false}),0,.125,.016,tablet)
+ for(const x of [-.064,0,.064]){
+  disc(tablet,metal,.023,x,.028,.022,.024)
+  disc(tablet,plastic,.018,x,.028,.035)
+  ring(tablet,metal,.018,.002,x,.028,.039)
+  pad(metal,x,.039,.04,.002,.009,.002,.0005,tablet)
+ }
+ disc(tablet,plastic,.091,0,-.093,.012)
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6
+  add(new T.RingGeometry(.047,.087,12,1,a+.012,Math.PI/6-.024),metal,0,-.093,.018,tablet)
+  disc(tablet,plastic,.002,.068*Math.cos(a+.26),-.093+.068*Math.sin(a+.26),.019,.003)
+ }
+ ring(tablet,metal,.089,.002,0,-.093,.019)
+ disc(tablet,metal,.044,0,-.093,.018)
+ disc(tablet,plastic,.023,0,-.093,.023)
+ ring(tablet,stitch,.013,.0015,0,-.093,.028)
+ ring(tablet,metal,.022,.002,0,-.093,.027)
  // Doors
  for(const s of [-1,1]){
   const rows=[]
@@ -212,8 +251,8 @@ function buildInterior(T,car,touch){
  pad(carpet,0,.5,-.72,1.72,.6,.02,.004)
  pad(suede,0,.56,.80,1.74,.68,.03,.01)
  pad(suede,0,.872,1.14,1.68,.02,.7,.008)
- for(const [x,w] of [[-.46,.05],[-.36,.065],[-.24,.04]]){
-  const pedal=pad(metal,x,.40,-.60,w,.105,.012,.005);pedal.rotation.x=-.45
+ for(const [x,w] of [[-.40,.065],[-.24,.04]]){
+  const pedal=pad(suede,x,.345,-.60,w,.105,.012,.005);pedal.rotation.x=-.45
  }
  // Fixed-back sport seats
  for(const x of [-.4,.4]){
@@ -270,14 +309,14 @@ function drawCluster(g,{rpm,redline,gear,manual,speed,boost,brake,time}){
  const W=1024,H=440,cx=512,cy=236,R=182
  g.fillStyle='#04060b';g.fillRect(0,0,W,H)
  g.textAlign='center';g.textBaseline='middle'
- const max=9500,start=Math.PI*.8,sweep=Math.PI*1.4,at=n=>start+sweep*n/max
+ const max=8000,start=Math.PI*.8,sweep=Math.PI*1.4,at=n=>start+sweep*n/max
  g.lineWidth=22;g.strokeStyle='#121b27'
  g.beginPath();g.arc(cx,cy,R,start,start+sweep);g.stroke()
  g.strokeStyle='#6d1420';g.beginPath();g.arc(cx,cy,R,at(redline),start+sweep);g.stroke()
  const hot=rpm>redline-300
  g.strokeStyle=hot?'#ff3b44':'#48e9e4'
  g.beginPath();g.arc(cx,cy,R,start,at(Math.min(rpm,max)));g.stroke()
- for(let n=0;n<=9;n++){
+ for(let n=0;n<=8;n++){
   const a=at(n*1000),c=Math.cos(a),s=Math.sin(a)
   g.strokeStyle=n*1000>=redline?'#ff5a62':'#e8f5ff';g.lineWidth=4
   g.beginPath();g.moveTo(cx+c*(R-17),cy+s*(R-17));g.lineTo(cx+c*(R-32),cy+s*(R-32));g.stroke()
@@ -289,14 +328,14 @@ function drawCluster(g,{rpm,redline,gear,manual,speed,boost,brake,time}){
  g.fillStyle=hot?'#ff4a52':'#ffffff';g.font='900 104px Arial';g.fillText(Math.round(speed*3.6),cx,cy-12)
  g.fillStyle='#7f98a9';g.font='bold 22px Arial';g.fillText('km/h',cx,cy+50)
  g.fillStyle='#57fff5';g.font='italic 900 62px Arial';g.fillText((gear?(manual?'M':'D')+gear:'R'),cx-4,cy+106)
- g.fillStyle='#fff';g.font='900 112px Arial';g.fillText(gear||'R',162,206)
- g.fillStyle='#7f98a9';g.font='bold 26px Arial';g.fillText(manual?'MANUAL':'AUTO',162,280)
+ g.fillStyle='#fff';g.font='900 112px Arial';g.fillText(gear||'R',220,206)
+ g.fillStyle='#7f98a9';g.font='bold 26px Arial';g.fillText(manual?'MANUAL':'AUTO',220,280)
  const bar=(y,label,value,color)=>{
-  g.fillStyle='#7f98a9';g.font='bold 22px Arial';g.textAlign='left';g.fillText(label,760,y)
-  g.fillStyle='#16202d';g.fillRect(760,y+18,210,13)
-  g.fillStyle=color;g.fillRect(760,y+18,210*Math.max(0,Math.min(1,value)),13);g.textAlign='center'
+  g.fillStyle='#7f98a9';g.font='bold 22px Arial';g.textAlign='left';g.fillText(label,710,y)
+  g.fillStyle='#16202d';g.fillRect(710,y+18,160,13)
+  g.fillStyle=color;g.fillRect(710,y+18,160*Math.max(0,Math.min(1,value)),13);g.textAlign='center'
  }
- bar(148,'GAZ',boost,'#48e9e4');bar(218,'TORMOZ',brake,'#ff4a52');bar(288,'YOQILG‘I',.78,'#e8f5ff')
+ bar(148,(boost*1.3).toFixed(1)+' BAR',boost,'#48e9e4');bar(218,'TORMOZ',brake,'#ff4a52');g.fillStyle='#cdefff';g.font='italic bold 34px Arial';g.fillText('AGERA',783,320)
  for(let i=0;i<10;i++){
   const on=rpm>5600+i*(redline-5700)/10&&(!hot||time%.12<.07)
   g.fillStyle=on?(i<4?'#3dff7c':i<7?'#ffd23d':'#ff353f'):'#141a24'
