@@ -1,6 +1,8 @@
 # Neon Rush
 
-Brauzerda ishlaydigan 3D haydash prototipi. Kompyuterda index.html faylini Chrome yoki Edge bilan oching. O‘yin WebGL va klaviatura talab qiladi.
+O‘yin WebGL ishlaydigan brauzer talab qiladi. Kompyuterda index.html faylini Chrome yoki Edge bilan oching.
+
+Telefonda saytni ochib, telefonni yoniga burang. Chapdagi strelkalar rulni boshqaradi. Gaz, tormoz va drift tugmalarini rul bilan birga bosib turish mumkin. Orqaga yurish uchun to‘xtagandan keyin tormozni bosib turing. Brauzer qo‘llasa, Ekran tugmasi to‘liq ekran rejimini yoqadi.
 
 | Tugma | Amal |
 | --- | --- |

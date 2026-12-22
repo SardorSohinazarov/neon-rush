@@ -1,5 +1,31 @@
 <!doctype html><html lang="uz"><meta charset="utf-8"><title>Neon Rush</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
+#pad{display:none}
+@media(any-pointer:coarse){
+ body{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+ footer,header small{display:none}
+ header{top:max(12px,env(safe-area-inset-top));left:max(3vw,env(safe-area-inset-left));font-size:18px}
+ aside,body.inside aside{top:max(12px,env(safe-area-inset-top));right:max(3vw,env(safe-area-inset-right));bottom:auto;font-size:10px}
+ strong{font-size:32px;letter-spacing:0}
+ #transmission{font-size:11px;letter-spacing:0}
+ #pad{display:block;position:fixed;inset:max(10px,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(3vw,env(safe-area-inset-left));pointer-events:none;z-index:2;--size:clamp(48px,min(20vh,17vw),92px)}
+ #pad div{position:absolute;display:flex;gap:8px;bottom:0}
+ #pad .tools{top:0;bottom:auto;left:50%;transform:translateX(-50%)}
+ #pad .pedals{right:0}
+ #pad button{pointer-events:auto;touch-action:none;border:1px solid currentColor;color:#fff;background:#100e29bd;border-radius:22%;width:var(--size);height:var(--size);font:bold 12px Arial;padding:0;-webkit-tap-highlight-color:transparent}
+ #pad .tools button{height:44px;width:62px;border-radius:14px}
+ #pad .steer button{font-size:28px}
+ #pad [data-code=KeyW]{color:#57fff5}
+ #pad [data-code=KeyS]{color:#ff98ac}
+ #pad [data-code=Space]{position:absolute;right:0;bottom:calc(100% + 8px);height:46px;color:#ffda80}
+ #pad button.pressed,#pad button:active{background:#57fff5;color:#111028;box-shadow:0 0 18px #57fff586}
+ @media(max-width:560px){
+  #pad .tools{top:76px}
+  #cab #wheel{width:70vw;height:70vw;margin-left:-35vw;bottom:-28vw}
+  #cluster{width:48vw;height:21vw;bottom:14vw}
+ }
+}
 body{margin:0;background:#17112d;color:white;font: bold 14px Arial;overflow:hidden}
 header,footer,aside{position:absolute;left:4vw;letter-spacing:2px;text-shadow:0 2px 8px #110824}
 header{top:6vh;font:italic 900 30px Arial;letter-spacing:-1px}
@@ -23,6 +49,11 @@ body.inside footer{bottom:2vh;font-size:clamp(10px,1.5vh,14px);max-width:calc(45
 body.inside aside{bottom:3vh;right:9vw}
 body.inside strong{font-size:7vh}
 #transmission{color:#57fff5;letter-spacing:1px;font-size:14px}body.inside #transmission{display:none}footer{max-width:68vw;line-height:1.7}</style>
+<nav id="pad" aria-label="Boshqaruv">
+ <div class="tools"><button data-code="KeyC">Kamera</button><button data-code="KeyR">Tiklash</button><button id="full" hidden>⛶ Ekran</button></div>
+ <div class="steer"><button data-code="KeyA" aria-label="Chap">◀</button><button data-code="KeyD" aria-label="O‘ng">▶</button></div>
+ <div class="pedals"><button data-code="Space">DRIFT</button><button data-code="KeyS">Tormoz</button><button data-code="KeyW">GAZ</button></div>
+</nav>
 <div id="cab" hidden>
 <svg viewBox="0 0 1200 600" preserveAspectRatio="none">
  <defs>

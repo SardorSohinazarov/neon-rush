@@ -1,5 +1,6 @@
 const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,650)
-const renderer=new T.WebGLRenderer({antialias:true})
+const touchDevice=matchMedia('(any-pointer:coarse)').matches
+const renderer=new T.WebGLRenderer({antialias:!touchDevice})
 document.body.append(renderer.domElement)
 function resize(){
  camera.aspect=innerWidth/innerHeight
@@ -354,7 +355,12 @@ renderer.domElement.onlostpointercapture=()=>{
  orbit=Math.atan2(Math.sin(orbit),Math.cos(orbit))
 }
 const cab=document.querySelector('#cab'),wheelView=document.querySelector('#wheel')
+const keyboard=new Set(), fingers=new Map()
 onkeydown=e=>{
+ keyboard.add(e.code)
+ press(e)
+}
+function press(e){
  if(!e.repeat&&e.code==='KeyM')engine.manual=!engine.manual
  if(!e.repeat&&engine.manual&&['KeyQ','KeyE'].includes(e.code))
   engine.change(engine.gear+(e.code==='KeyE'?1:-1),v)
@@ -373,8 +379,45 @@ onkeydown=e=>{
  if(e.code==='KeyY'&&!e.repeat)reset(6)
  keys.add(e.code);if(e.code==='KeyR')reset()
 }
-onkeyup=e=>keys.delete(e.code)
+function release(code){
+ if(!keyboard.has(code)&&![...fingers.values()].includes(code))keys.delete(code)
+}
+onkeyup=e=>{
+ keyboard.delete(e.code)
+ release(e.code)
+}
+const pad=document.querySelector('#pad')
+pad.oncontextmenu=e=>e.preventDefault()
+for(const button of pad.querySelectorAll('[data-code]')){
+ const code=button.dataset.code
+ button.onpointerdown=e=>{
+  if(e.button!==0)return
+  button.setPointerCapture(e.pointerId)
+  fingers.set(e.pointerId,code)
+  button.classList.add('pressed')
+  press({code,preventDefault:()=>e.preventDefault()})
+ }
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+  if(!fingers.delete(e.pointerId))return
+  release(code)
+  if(![...fingers.values()].includes(code))button.classList.remove('pressed')
+ }
+}
+const fullButton=document.querySelector('#full')
+fullButton.hidden=!document.fullscreenEnabled
+fullButton.onclick=async()=>{
+ if(document.fullscreenElement)return document.exitFullscreen()
+ try{await document.documentElement.requestFullscreen()}
+ catch{fullButton.hidden=true;return}
+ try{await screen.orientation.lock('landscape')}catch{}
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)window.onblur()
+})
 onblur=()=>{
+ keyboard.clear()
+ fingers.clear()
+ pad.querySelectorAll('.pressed').forEach(button=>button.classList.remove('pressed'))
  keys.clear()
  muted=true
  if(audio){
@@ -426,7 +469,7 @@ function cockpit(speed,dt){
  g.fillStyle='#fff';g.font='bold 38px Arial';g.fillText(engine.gear?(engine.manual?'M':'D')+engine.gear:'R',420,176)
  mirrorTime-=dt
  if(mirrorTime>0)return
- mirrorTime=1/30
+ mirrorTime=touchDevice?1/15:1/30
  const front=scene.background
  scene.background=rearBackground
  renderer.setScissorTest(true)
