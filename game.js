@@ -1,37 +1,72 @@
 const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,650)
 const touchDevice=matchMedia('(any-pointer:coarse)').matches
-const renderer=new T.WebGLRenderer({antialias:!touchDevice})
+const renderer=new T.WebGLRenderer({antialias:!touchDevice,powerPreference:'high-performance'})
 document.body.append(renderer.domElement)
+const quality=createQuality(renderer)
 function resize(){
  camera.aspect=innerWidth/innerHeight
  camera.updateProjectionMatrix()
  renderer.setSize(innerWidth,innerHeight)
+ quality.apply()
 }
 onresize=resize
 resize()
 scene.fog=new T.FogExp2(0xa55d9a,.007)
+// World-fixed panorama. Its sun matches the light that enters the cabin.
 const sky=document.createElement('canvas')
-sky.width=1024;sky.height=768
-const ctx=sky.getContext('2d'), grad=ctx.createLinearGradient(0,0,0,500)
-;['#191345','#5a3397','#d44d98','#ff976c','#ffc781'].forEach((c,i)=>grad.addColorStop(i/4,c))
-ctx.fillStyle=grad;ctx.fillRect(0,0,1024,768)
-const rearSky=sky.cloneNode()
-rearSky.getContext('2d').drawImage(sky,0,0)
-const rearBackground=new T.CanvasTexture(rearSky)
-rearBackground.colorSpace=T.SRGBColorSpace
-ctx.beginPath();ctx.arc(530,274,81,0,Math.PI*2);ctx.clip()
-ctx.fillStyle='#fff4ae';ctx.fillRect(440,190,180,83)
-for(let i=0;i<8;i++)ctx.fillRect(440,275+i*11,180,10-i)
+sky.width=2048;sky.height=1024
+const ctx=sky.getContext('2d'), grad=ctx.createLinearGradient(0,60,0,540)
+;[[0,'#0e1038'],[.35,'#3b2a80'],[.62,'#96408f'],[.8,'#dc5f8d'],[.92,'#ff976c'],[1,'#ffc781']].forEach(([i,c])=>grad.addColorStop(i,c))
+ctx.fillStyle=grad;ctx.fillRect(0,0,2048,1024)
+const glow=ctx.createRadialGradient(512,450,30,512,450,330)
+glow.addColorStop(0,'rgba(255,226,150,.85)');glow.addColorStop(.3,'rgba(255,160,120,.35)');glow.addColorStop(1,'rgba(255,120,150,0)')
+ctx.fillStyle=glow;ctx.fillRect(0,0,2048,540)
+ctx.fillStyle='#fff3b8';ctx.beginPath();ctx.arc(512,450,38,0,Math.PI*2);ctx.fill()
+ctx.fillStyle='#2b2740';ctx.fillRect(0,536,2048,488)
 scene.background=new T.CanvasTexture(sky)
+scene.background.mapping=T.EquirectangularReflectionMapping
 scene.background.colorSpace=T.SRGBColorSpace
-scene.add(new T.HemisphereLight(0xffedff,0x9077ff,2))
-const light=new T.DirectionalLight(0xffdbc0,2)
-light.position.set(5,8,3);scene.add(light)
+{
+ // Reflections also need a skyline, which the fixed probe cannot see.
+ const probe=document.createElement('canvas')
+ probe.width=1024;probe.height=512
+ const p=probe.getContext('2d')
+ p.drawImage(sky,0,0,1024,512)
+ for(let i=0;i<46;i++){
+  const h=18+(i*37%53),X=i*22.3
+  if(Math.abs(X-256)<40)continue
+  p.fillStyle='#241d41';p.fillRect(X,266-h,17,h)
+  p.fillStyle=i%2?'#e76eac':'#8fd8ff'
+  for(let y=266-h+5;y<262;y+=9)p.fillRect(X,y,17,1.5)
+ }
+ const map=new T.CanvasTexture(probe)
+ map.mapping=T.EquirectangularReflectionMapping
+ map.colorSpace=T.SRGBColorSpace
+ const pmrem=new T.PMREMGenerator(renderer)
+ scene.environment=pmrem.fromEquirectangular(map).texture
+ pmrem.dispose();map.dispose()
+}
+renderer.toneMapping=T.ACESFilmicToneMapping
+renderer.toneMappingExposure=1.05
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+scene.add(new T.HemisphereLight(0xf0e6ff,0x9d94ac,3.2))
+const light=new T.DirectionalLight(0xffc793,3.4)
+const sunward=new T.Vector3(-.28,.5,-.82).normalize()
+light.castShadow=true
+light.shadow.mapSize.setScalar(touchDevice?512:1024)
+Object.assign(light.shadow.camera,{left:-2.7,right:2.7,top:2.7,bottom:-2.7,near:1,far:12})
+light.shadow.bias=-.0006
+light.shadow.normalBias=.012
+scene.add(light,light.target)
 const cube=new T.BoxGeometry(), car=new T.Group()
 scene.add(car)
 const panels=[]
 const wheels=[],tyreRadius=.39
 const shadow=buildCoupe(T,car,panels,wheels,tyreRadius)
+panels.splice(0,panels.length,...batchMeshes(T,car,[shadow,...wheels.map(w=>w.pivot)]))
+for(const {wheel} of wheels)batchMeshes(T,wheel)
+const interior=buildInterior(T,car,touchDevice)
 // Bake each panel into car space so adjoining surfaces crease together.
 for(const m of panels){
  m.updateMatrix()
@@ -157,11 +192,11 @@ let audio,volume,whine
 let motor,tone,exhaust,engineGain,muted=false
 function updateEngine(dt,t){
  const rpm=engine.rpm+Math.sin(t*13)*15
- const rev=rpm/7400,load=engine.limit?0:engine.throttle
+ const rev=rpm/engine.redline,load=engine.limit?0:engine.throttle
  readout.textContent=(engine.gear?(engine.manual?'M':'D')+engine.gear:'R')+'  ·  '+Math.round(engine.rpm/10)*10+' RPM'
  if(!audio)return
- motor.frequency.setTargetAtTime(rpm/60,t,.085)
- tone.frequency.setTargetAtTime(300+rev*680+load*830,t,.08)
+ motor.frequency.setTargetAtTime(rpm/120,t,.03)
+ tone.frequency.setTargetAtTime((420+rev*2500+load*1500)*(inside?.62:1),t,.06)
  exhaust.gain.setTargetAtTime(.07+load*.17+rev*.12,t,.06)
  const level=(.046+rev*.08+load*.125)*(1-.6*engine.shift/.24)
  engineGain.gain.setTargetAtTime(muted?0:level,t,.045)
@@ -189,11 +224,13 @@ function startSound(){
   if(q===24)whine=filter.frequency
   noise.connect(filter).connect(mix).connect(volume)
  }
- // Four-cylinder firing pulses with quieter crankshaft and exhaust harmonics.
+ // Ten cylinders fire five times per turn. The oscillator runs at half engine
+ // speed, so its 10th harmonic is the firing note and the 5th is each bank.
  motor=audio.createOscillator()
- const harmonics=Float32Array.from([0,.28,1,.15,.61,.12,.34,.08,.23,.05,.17,.04,.09])
+ const harmonics=new Float32Array(41)
+ for(const [n,a] of [[1,.05],[2,.09],[3,.05],[5,.42],[7,.06],[10,1],[12,.07],[15,.38],[20,.62],[25,.2],[30,.34],[35,.1],[40,.16]])harmonics[n]=a
  motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics))
- motor.frequency.value=15
+ motor.frequency.value=8
  tone=audio.createBiquadFilter()
  tone.type='lowpass'
  exhaust=audio.createGain()
@@ -319,7 +356,7 @@ function collisionEffects(dt){
 }
 const vehicle=makeVehicle()
 let accumulator=0
-const rig={snap:true,angle:0,bank:0,surge:0,vx:0,vz:0,distance:7.3}
+const rig={snap:true,angle:0,bank:0,surge:0,look:0,vx:0,vz:0,distance:7.3}
 function reset(startX=3){
  rig.snap=true
  accumulator=0
@@ -338,23 +375,33 @@ function reset(startX=3){
  drifting=false
 }
 reset()
-let inside=false
-let orbit=0,dragX=null,zoom=0
+let inside=true
+let orbit=0,dragX=null,dragY=0,zoom=0,tilt=0
+function seat(){
+ document.body.classList.toggle('inside',inside)
+ car.userData.glass.visible=!inside // nearly invisible from the seat, but costly to fill
+ for(const glass of interior.side)glass.visible=inside
+}
+seat()
 renderer.domElement.onpointerdown=e=>{
- if(inside||e.button!==0)return
+ if(e.button!==0)return
  renderer.domElement.setPointerCapture(e.pointerId)
  dragX=e.clientX
+ dragY=e.clientY
 }
 renderer.domElement.onpointermove=e=>{
  if(dragX===null)return
- orbit+=(e.clientX-dragX)*2*Math.PI/innerWidth
+ const turn=(e.clientX-dragX)*(inside?3:2*Math.PI)/innerWidth
+ orbit=inside?T.MathUtils.clamp(orbit+turn,-2.3,2.3):orbit+turn
+ if(inside)tilt=T.MathUtils.clamp(tilt+(e.clientY-dragY)*2/innerHeight,-.9,.6)
  dragX=e.clientX
+ dragY=e.clientY
 }
 renderer.domElement.onlostpointercapture=()=>{
  dragX=null
  orbit=Math.atan2(Math.sin(orbit),Math.cos(orbit))
 }
-const cab=document.querySelector('#cab'),wheelView=document.querySelector('#wheel')
+const toggleQuality=qualityMenu(quality,renderer)
 const keyboard=new Set(), fingers=new Map()
 onkeydown=e=>{
  keyboard.add(e.code)
@@ -364,16 +411,19 @@ function press(e){
  if(!e.repeat&&e.code==='KeyM')engine.manual=!engine.manual
  if(!e.repeat&&engine.manual&&['KeyQ','KeyE'].includes(e.code))
   engine.change(engine.gear+(e.code==='KeyE'?1:-1),v)
+ if(e.code==='KeyG'&&!e.repeat)toggleQuality()
  if(e.code==='KeyC'&&!e.repeat){
   inside=!inside
-  cab.hidden=car.visible=!inside
-  document.body.classList.toggle('inside',inside)
+  orbit=tilt=0
+  seat()
   rig.snap=true
  }
  if(['Space','KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code)&&!e.repeat){
   muted=false
   startSound()
  }
+ if(['KeyW','ArrowUp'].includes(e.code))document.body.classList.add('driving')
+ if(e.code==='KeyR')document.body.classList.remove('driving')
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
  if(e.code==='KeyT'&&!e.repeat)reset(8)
  if(e.code==='KeyY'&&!e.repeat)reset(6)
@@ -430,63 +480,36 @@ function blocked(X,Z,r){
  return Math.max(Math.abs(X),Math.abs(Z))+r>=limit ||
  buildings.some(b=>Math.abs(X-b.x)<11+r && Math.abs(Z-b.z)<11+r)
 }
-const instruments=document.querySelector('#cluster').getContext('2d')
-function dial(cx,value,max,step,label){
- const g=instruments
- g.save()
- g.translate(cx,181)
- const face=g.createRadialGradient(0,0,50,0,0,156)
- face.addColorStop(0,'#080b13');face.addColorStop(.92,'#192230');face.addColorStop(1,'#070910')
- g.beginPath();g.arc(0,0,158,0,Math.PI*2)
- g.fillStyle=face;g.fill();g.lineWidth=6;g.strokeStyle='#818a99';g.stroke()
- const angle=n=>(n/max-.5)*4.65
- for(let i=0;i<=max/step*5;i++){
-  const n=i*step/5,a=angle(n),major=i%5===0
-  const color=max===8&&n>=6.5?'#ff4d56':major?'#effaff':'#5fcecf'
-  g.save();g.rotate(a);g.fillStyle=color
-  g.fillRect(-2,-146,major?5:3,major?19:10);g.restore()
-  if(major){
-   g.fillStyle=color;g.font='bold 25px Arial'
-   g.fillText(n,105*Math.sin(a),-105*Math.cos(a))
+const instruments=interior.screen.getContext('2d')
+let clusterState='',clusterTime=0,mirrorFrame=0,mirrorIndex=0
+function cockpit(speed,dt){
+ interior.wheel.rotation.z=steerAngle()*240*Math.PI/180
+ clusterTime-=dt
+ if(clusterTime<=0){
+  clusterTime=1/30
+  const now={rpm:Math.round(engine.rpm/40)*40,redline:engine.redline,gear:engine.gear,manual:engine.manual,
+   speed:Math.round(speed*3.6)/3.6,boost:Math.round(engine.throttle*50)/50,brake:engine.braking?1:Math.round(slip*50)/50}
+  const state=JSON.stringify(now)
+  if(state!==clusterState||now.rpm>engine.redline-300){
+   clusterState=state
+   drawCluster(instruments,{...now,time:performance.now()/1000})
+   interior.screenTexture.needsUpdate=true
   }
  }
- g.fillStyle='#a1c9d7';g.font='bold 19px Arial';g.fillText(label,0,48)
- g.fillStyle='#65fff3';g.font='bold 34px Arial'
- g.fillText(max===8?Math.round(value*100)*10:Math.round(value),0,89)
- g.rotate(angle(Math.min(max,value)))
- g.fillStyle='#ff5148';g.beginPath();g.moveTo(-6,19);g.lineTo(0,-131);g.lineTo(6,19);g.fill()
- g.fillStyle='#b7c2cd';g.beginPath();g.arc(0,0,11,0,Math.PI*2);g.fill()
- g.restore()
-}
-const rearCamera=new T.PerspectiveCamera(44,2.1,.1,400)
-const mirrors=[...document.querySelectorAll('.mirror canvas')].map(el=>el.getContext('2d'))
-let mirrorTime=0
-function cockpit(speed,dt){
- const g=instruments
- g.clearRect(0,0,840,360);g.textAlign='center';g.textBaseline='middle'
- dial(230,engine.rpm/1000,8,1,'RPM × 1000')
- dial(610,speed*3.6,240,30,'KM/H')
- g.fillStyle='#fff';g.font='bold 38px Arial';g.fillText(engine.gear?(engine.manual?'M':'D')+engine.gear:'R',420,176)
- mirrorTime-=dt
- if(mirrorTime>0)return
- mirrorTime=touchDevice?1/15:1/30
- const front=scene.background
- scene.background=rearBackground
- renderer.setScissorTest(true)
- renderer.setScissor(0,0,294,140)
- renderer.setViewport(0,0,294,140)
- mirrors.forEach((mirror,i)=>{
-  const side=i?1:-1
-  rearCamera.position.set(side*1.12,1.1,0).applyQuaternion(car.quaternion).add(car.position)
-  rearCamera.quaternion.copy(car.quaternion)
-  rearCamera.rotateY(Math.PI+side*.31)
-  rearCamera.rotateX(-.11)
-  renderer.render(scene,rearCamera)
-  mirror.drawImage(renderer.domElement,0,renderer.domElement.height-140,294,140,0,0,294,140)
- })
- renderer.setScissorTest(false)
- renderer.setViewport(0,0,innerWidth,innerHeight)
- scene.background=front
+ // Refresh one mirror every other frame to keep the main view smooth.
+ if(mirrorFrame++%2)return
+ const m=interior.mirrors[mirrorIndex++%interior.mirrors.length]
+ m.camera.position.copy(m.eye).applyQuaternion(car.quaternion).add(car.position)
+ m.camera.quaternion.copy(car.quaternion)
+ m.camera.rotateY(Math.PI+m.yaw)
+ m.camera.rotateX(m.pitch)
+ interior.cabin.visible=false
+ renderer.shadowMap.autoUpdate=false
+ renderer.setRenderTarget(m.target)
+ renderer.render(scene,m.camera)
+ renderer.setRenderTarget(null)
+ renderer.shadowMap.autoUpdate=true
+ interior.cabin.visible=true
 }
 function followCamera(dt,speed){
  const {damp,clamp,smoothstep}=T.MathUtils
@@ -494,7 +517,7 @@ function followCamera(dt,speed){
  const snap=rig.snap
  if(snap){
   rig.vx=velocity.x;rig.vz=velocity.z
-  rig.bank=rig.surge=orbit=zoom=0
+  rig.bank=rig.surge=rig.look=orbit=tilt=zoom=0
   rig.distance=7.3
   rig.snap=false
  }
@@ -508,7 +531,9 @@ function followCamera(dt,speed){
  }
  rig.vx=velocity.x;rig.vz=velocity.z
  const fast=smoothstep(speed,2,50)
- const targetFov=inside?77+8*fast:62+13*fast*(1-zoom)
+ // Keep a natural horizontal view on narrow windows too.
+ const natural=Math.min(86,Math.max(60,2*Math.atan(.68/camera.aspect)*180/Math.PI))
+ const targetFov=inside?natural+7*fast:62+13*fast*(1-zoom)
  camera.fov=snap?targetFov:damp(camera.fov,targetFov,3.6,dt)
  camera.updateProjectionMatrix()
  const target=yaw+(heading-yaw)*.55*smoothstep(Math.abs(v),.5,5)
@@ -518,7 +543,8 @@ function followCamera(dt,speed){
  return rig.angle+orbit
 }
 function frame(){
- const dt=Math.min(clock.getDelta(),.05)
+ const elapsed=clock.getDelta(),dt=Math.min(elapsed,.05)
+ quality.tick(elapsed)
  accumulator+=dt
  while(accumulator>=1/120){
   vehicle.step(1/120)
@@ -527,7 +553,7 @@ function frame(){
  collisionEffects(dt)
  effects(dt)
  driftLabel.hidden=!drifting
- if(dragX===null)orbit=T.MathUtils.damp(orbit,0,6,dt)
+ if(dragX===null){orbit=T.MathUtils.damp(orbit,0,6,dt);tilt=T.MathUtils.damp(tilt,0,6,dt)}
  car.userData.tail.color.setHex(engine.braking||keys.has('Space')?0xff6873:0xe40d34)
  const speed=Math.hypot(v,lateral)
  const view=followCamera(dt,speed)
@@ -536,14 +562,19 @@ function frame(){
  const base=chassis.position.y-height
  car.quaternion.copy(chassis.quaternion)
  car.position.copy(chassis.position).add(new T.Vector3(0,-height,0).applyQuaternion(car.quaternion))
+ light.position.copy(car.position).addScaledVector(sunward,6)
+ light.target.position.copy(car.position)
  shadow.visible=Math.abs(base)<.08 && car.quaternion.x**2+car.quaternion.z**2<.02
  if(inside){
-  camera.position.set(-.37-.072*rig.bank,1.24,.085*rig.surge).applyQuaternion(car.quaternion).add(car.position)
+  // The head lags the body, looks into the bend and picks up engine and road buzz.
+  const t=performance.now()/1000,buzz=.00022+.0009*engine.throttle*engine.rpm/engine.redline+.0011*Math.min(1,speed/70)
+  rig.look=T.MathUtils.damp(rig.look,steerAngle()*.42*Math.min(1,speed/6),4,dt)
+  camera.position.set(-.38-.034*rig.bank+buzz*Math.sin(t*71),1.128+buzz*Math.sin(t*93)-.008*Math.abs(rig.surge),.2+.05*rig.surge)
+   .applyQuaternion(car.quaternion).add(car.position)
   camera.quaternion.copy(car.quaternion)
-  camera.rotateX(-.065+.021*rig.surge)
-  camera.rotateZ(-.029*rig.bank)
-  camera.rotateY(-.045*rig.bank)
-  wheelView.style.transform='rotate('+(-steerAngle()*240)+'deg)'
+  camera.rotateY(orbit+rig.look)
+  camera.rotateX(-.10+tilt-.02*rig.surge)
+  camera.rotateZ(-.026*rig.bank)
  }else{
  const inspecting=dragX!==null||Math.abs(orbit)>.01
  zoom=T.MathUtils.damp(zoom,inspecting?1:0,9,dt)
@@ -569,4 +600,6 @@ function frame(){
  renderer.render(scene,camera)
  requestAnimationFrame(frame)
 }
+// The city and effects keep their authored neon colours.
+scene.traverse(o=>{if(o.material&&(o.material.isMeshBasicMaterial||o.material.isSpriteMaterial||o.material.isLineBasicMaterial))o.material.toneMapped=false})
 frame()

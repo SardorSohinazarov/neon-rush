@@ -99,10 +99,10 @@ function makeVehicle(){
     const right=forward.cross(n);right.normalize()
     n.cross(right,forward)
     const along=vel.dot(forward),across=vel.dot(right)
-    const grip=load*1.14,lock=front?0:slip
+    const grip=load*1.34,lock=front?0:slip
     const resistance=.16
     let push=(front?0:drive*.5*traction)-Math.tanh(along*4)*(mass*resistance/4+
-      (stopping?mass*11*(front ? .33 : .17):0)+lock*grip*.84)
+      (stopping?mass*13*(front ? .33 : .17):0)+lock*grip*.84)
     if(engine.burnout)push=-Math.tanh(along*5)*grip*.8
     push=T.MathUtils.clamp(push,-grip*.96,grip*.96)
     const available=Math.sqrt(grip*grip-push*push)*(1-.78*lock)
@@ -114,7 +114,8 @@ function makeVehicle(){
    wheel.rotation.x=(wheel.rotation.x-w.omega*dt)%(2*Math.PI)
   }
   const velocity=chassis.velocity
-  chassis.applyForce(velocity.scale(-mass*.00053*velocity.length()))
+  chassis.applyForce(velocity.scale(-.52*velocity.length()))
+  if(contacts>=3)chassis.applyForce(up.scale(-.55*v*v)) // downforce
   if(contacts>=3){
    const rate=chassis.angularVelocity.dot(up)
    chassis.torque.vadd(up.scale(-mass*3.6*rate*(1-slip)),chassis.torque)

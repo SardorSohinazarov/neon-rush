@@ -9,12 +9,13 @@ Telefonda saytni ochib, telefonni yoniga burang. Chapdagi strelkalar rulni boshq
 | W / S | Gaz, tormoz va orqaga yurish |
 | A / D | Rul |
 | Space | Qo‘l tormozi |
-| C | Kamera |
+| C | Salon yoki tashqi kamera |
 | M | Avtomatik yoki qo‘lda uzatma |
 | Q / E | Uzatmani pasaytirish yoki oshirish |
 | T / Y | Tramplinga to‘g‘ri yoki yonlama chiqish |
+| G | Tasvir sifati: Avto, 360p, 480p, 720p, 1080p |
 | R | Tiklash |
 
-Tashqi kamerada mashinani ko‘rish uchun sichqoncha bilan sudrang.
+O‘yin salon ichidan boshlanadi. Atrofga qarash yoki tashqi kamerada mashinani aylantirib ko‘rish uchun sichqoncha bilan sudrang.
 
 Three.js r160 va cannon-es 0.20.0 kutubxonalari loyiha bilan birga tarqatiladi. Litsenziyalar three-LICENSE.txt va cannon-LICENSE.txt fayllarida.

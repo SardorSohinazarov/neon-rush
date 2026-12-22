@@ -1,26 +1,16 @@
 // Original coupe, in metres. Every body panel owns its vertices for local dents.
 function buildCoupe(T,car,panels,wheels,radius){
- const canvas=document.createElement('canvas')
- canvas.width=512;canvas.height=256
- const ctx=canvas.getContext('2d'),gradient=ctx.createLinearGradient(0,0,0,256)
- for(const [y,c] of [[0,'#151934'],[.32,'#665696'],[.46,'#ffb7ae'],[.5,'#ffecdb'],[.51,'#202033'],[.8,'#383847'],[1,'#151522']])gradient.addColorStop(y,c)
- ctx.fillStyle=gradient;ctx.fillRect(0,0,512,256)
- for(let i=0;i<36;i++){
-  const h=12+Math.sin(i*4)*9+9
-  ctx.fillStyle='#18192f';ctx.fillRect(i*15,132-h,12,h)
-  ctx.fillStyle=i%3?'#9ddfff':'#ff71ab';ctx.fillRect(i*15,132-h,1,h)
- }
- const envMap=new T.CanvasTexture(canvas)
- envMap.mapping=T.EquirectangularReflectionMapping;envMap.colorSpace=T.SRGBColorSpace
- const finish=(color,reflectivity=0)=>new T.MeshPhongMaterial({color,side:T.DoubleSide,
-  envMap,reflectivity,combine:T.MixOperation,shininess:85,specular:0x665879})
+ const finish=(color,o={})=>new (o.clearcoat?T.MeshPhysicalMaterial:T.MeshStandardMaterial)({color,side:T.DoubleSide,roughness:.5,...o})
  const led=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide})
- const paint=finish(0x00aabd,.32),glass=finish(0x080e21,.36),trim=finish(0x090a12,.06)
- const silver=finish(0x9296a5,.42),red=led(0xe40d34),white=led(0xeaffff)
+ const paint=finish(0x008fa6,{metalness:.55,roughness:.34,clearcoat:1,clearcoatRoughness:.04})
+ const glass=finish(0x05070c,{transparent:true,opacity:.62,roughness:.04,depthWrite:false,forceSinglePass:true})
+ const trim=finish(0x090a0e,{roughness:.55}),dark=finish(0x030305,{roughness:.9})
+ const silver=finish(0x9da1ab,{metalness:1,roughness:.24}),red=led(0xe40d34),white=led(0xeaffff)
+ car.userData.glass=glass
  car.userData.tail=red
- const dark=led(0x06060b)
  function part(g,m,x=0,y=0,z=0){
   const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z)
+  mesh.castShadow=m!==glass;mesh.receiveShadow=true
   panels.push(mesh);car.add(mesh);return mesh
  }
  function box(m,x,y,z,w,h,d){
@@ -30,12 +20,12 @@ function buildCoupe(T,car,panels,wheels,radius){
   const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
   return part(new T.TubeGeometry(curve,Math.max(10,points.length*2),r,6,false),m)
  }
- function surface(rows,m){
+ function surface(rows,m,open){
   const pos=[],idx=[],n=rows[0].length
   rows.forEach((row,i)=>row.forEach((p,j)=>{
    pos.push(...p)
    const a=i*n+j
-   if(i&&j)idx.push(a-n-1,a-n,a,a-n-1,a,a-1)
+   if(i&&j&&!open?.(row,j))idx.push(a-n-1,a-n,a,a-n-1,a,a-1)
   }))
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -59,7 +49,8 @@ function buildCoupe(T,car,panels,wheels,radius){
    [.97*w,h-.086+hump],[w,Math.max(arch+.015,h-.18+hump)],[w*.986,arch],[.72,arch],[.72,.17],[0,.17]]
   rows.push([...half.slice(1).reverse().map(([x,y])=>[-x,y,z]),...half.map(([x,y])=>[x,y,z])])
  }
- surface(rows,paint)
+ // Leave the shell open below the greenhouse so the cabin has real depth.
+ surface(rows,paint,(row,j)=>row[0][2]>-.84&&row[0][2]<1.5&&Math.max(Math.abs(j-9),Math.abs(j-10))<=3)
  for(const row of [rows[0],rows.at(-1)]){
   surface([row,row.map(([x,y,z])=>[0,.47,z])],paint)
  }
@@ -70,6 +61,7 @@ function buildCoupe(T,car,panels,wheels,radius){
  })
  surface(roof,glass)
  surface(roof.slice(3,7).map(row=>row.slice(1,-1).map(([x,y,z])=>[x,y+.009,z])),paint)
+ surface(roof.slice(3,7).map(row=>row.slice(1,-1).map(([x,y,z])=>[x*.985,y-.014,z])),trim)
  for(const s of [-1,1]){
   const path=(m,r,pts)=>line(m,r,pts.map(([x,y,z])=>[s*x,y,z]))
   path(paint,.035,[[.91,.86,-.96],[.775,1.23,-.36],[.732,1.315,-.16],[.744,1.3,.69],[.79,1.19,.99],[.93,.88,1.43]])
@@ -79,10 +71,10 @@ function buildCoupe(T,car,panels,wheels,radius){
    [[s*.75,1.3,.76],[s*.915,.94,.74],[s*.945,.88,.72]]],paint)
   box(trim,s*1.005,.177,0,.083,.094,1.84)
   box(trim,s*1.015,.735,.46,.026,.033,.18)
-  path(trim,.032,[[.9,.94,-.67],[1.09,.97,-.62]])
+  path(trim,.014,[[.9,.925,-.69],[1.06,.965,-.665]])
   const mirror=part(new T.SphereGeometry(1,16,10),paint,s*1.152,1.003,-.65)
-  mirror.scale.set(.146,.063,.095)
-  box(glass,s*1.15,1.007,-.576,.19,.072,.015)
+  mirror.scale.set(.15,.074,.105)
+  box(dark,s*1.15,1.007,-.565,.224,.11,.035)
   for(const z of [-1.35,1.35]){
    const points=[]
    for(let j=0;j<=28;j++){
@@ -119,7 +111,7 @@ function buildCoupe(T,car,panels,wheels,radius){
  box(trim,0,1.021,1.976,1.967,.044,.192).rotation.x=-.12
  for(const s of [-1,1])box(trim,s*.977,1.022,1.976,.022,.101,.24)
  // Wheel assemblies rotate independently of the brake calipers.
- const rubber=finish(0x101018,.025)
+ const rubber=finish(0x0c0c0f,{roughness:.93})
  const tyre=new T.CylinderGeometry(radius,radius,.31,40).rotateZ(Math.PI/2)
  const ring=new T.TorusGeometry(.283,.018,8,40).rotateY(Math.PI/2)
  const rotor=new T.CylinderGeometry(.239,.239,.014,32).rotateZ(Math.PI/2)
@@ -131,7 +123,7 @@ function buildCoupe(T,car,panels,wheels,radius){
    const mesh=new T.Mesh(g,m);mesh.position.x=s*x;wheel.add(mesh);return mesh
   }
   detail(ring,silver,.171)
-  detail(rotor,finish(0x454550,.15),.159)
+  detail(rotor,finish(0x55555c,{metalness:1,roughness:.4}),.159)
   const caliper=new T.Mesh(new T.BoxGeometry(.025,.18,.066),led(0xe63421))
   caliper.position.set(.173*s,0,.189);pivot.add(caliper)
   for(let i=0;i<10;i++){
@@ -141,6 +133,7 @@ function buildCoupe(T,car,panels,wheels,radius){
   }
   detail(rotor,trim,.21).scale.set(1,.26,.26)
   detail(rotor,silver,.22).scale.set(1,.125,.125)
+  pivot.traverse(m=>{m.castShadow=m.receiveShadow=true})
   wheels.push({pivot,wheel})
  }
  const mask=document.createElement('canvas')
