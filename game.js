@@ -107,11 +107,11 @@ function reshape(hit){
  }
 }
 function steerAngle(){
- return -steer*.55/(1+(Math.abs(v)/14)**2)
+ return -steer*RS.steeringLock/(1+(Math.abs(v)/14)**2)
 }
 function tyreAngle(x,z){
  const angle=steerAngle()
- return z<0?Math.atan2(2.7*Math.sin(angle),2.7*Math.cos(angle)+x*Math.sin(angle)):0
+ return z<0?Math.atan2(RS.wheelbase*Math.sin(angle),RS.wheelbase*Math.cos(angle)+x*Math.sin(angle)):0
 }
 // City blocks, in metres
 const parts=[], buildings=[], limit=332
@@ -159,7 +159,7 @@ parts.forEach(([m,c],i)=>{city.setMatrixAt(i,m);city.setColorAt(i,c)})
 scene.add(city)
 const keys=new Set(),clock=new T.Clock()
 let x,z,v,yaw,heading,steer,spin,slip,drifting
-const engine=new Powertrain(tyreRadius)
+const engine=new Powertrain(RS.rearRadius,RS.mass)
 const readout=document.querySelector("#transmission")
 const driftLabel=document.querySelector('#drift')
 // Reuse the oldest rubber marks and smoke puffs during long runs.
@@ -261,8 +261,8 @@ function effects(dt){
  for(let i=0;i<2;i++){
   if(!wheels[1+i*2].grounded||vehicle.chassis.position.y>1){last[i]=null;continue}
   const offset=i? .95:-.95
-  const X=x+offset*Math.cos(yaw)+1.35*Math.sin(yaw)
-  const Z=z-offset*Math.sin(yaw)+1.35*Math.cos(yaw)
+  const X=x+offset*Math.cos(yaw)+RS.wheelbase/2*Math.sin(yaw)
+  const Z=z-offset*Math.sin(yaw)+RS.wheelbase/2*Math.cos(yaw)
   const prev=last[i]
   if(prev){
    const dx=X-prev.X,dz=Z-prev.Z,len=Math.hypot(dx,dz)
@@ -484,7 +484,7 @@ function blocked(X,Z,r){
 const instruments=interior.screen.getContext('2d')
 let clusterState='',clusterTime=0,mirrorFrame=0,mirrorIndex=0
 function cockpit(speed,dt){
- interior.wheel.rotation.z=steerAngle()/.55*1.35*Math.PI*2
+ interior.wheel.rotation.z=steerAngle()/RS.steeringLock*1.35*Math.PI*2
  clusterTime-=dt
  if(clusterTime<=0){
   clusterTime=1/30
@@ -563,7 +563,7 @@ function frame(){
  const {chassis,height}=vehicle
  const base=chassis.position.y-height
  car.quaternion.copy(chassis.quaternion)
- car.position.copy(chassis.position).add(new T.Vector3(0,-height,0).applyQuaternion(car.quaternion))
+ car.position.copy(chassis.position).add(new T.Vector3(0,-height,-vehicle.offset).applyQuaternion(car.quaternion))
  light.position.copy(car.position).addScaledVector(sunward,6)
  light.target.position.copy(car.position)
  shadow.visible=Math.abs(base)<.08 && car.quaternion.x**2+car.quaternion.z**2<.02

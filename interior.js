@@ -309,14 +309,14 @@ function drawCluster(g,{rpm,redline,gear,manual,speed,boost,brake,time}){
  const W=1024,H=440,cx=512,cy=236,R=182
  g.fillStyle='#04060b';g.fillRect(0,0,W,H)
  g.textAlign='center';g.textBaseline='middle'
- const max=8000,start=Math.PI*.8,sweep=Math.PI*1.4,at=n=>start+sweep*n/max
+ const max=9000,start=Math.PI*.8,sweep=Math.PI*1.4,at=n=>start+sweep*n/max
  g.lineWidth=22;g.strokeStyle='#121b27'
  g.beginPath();g.arc(cx,cy,R,start,start+sweep);g.stroke()
  g.strokeStyle='#6d1420';g.beginPath();g.arc(cx,cy,R,at(redline),start+sweep);g.stroke()
  const hot=rpm>redline-300
  g.strokeStyle=hot?'#ff3b44':'#48e9e4'
  g.beginPath();g.arc(cx,cy,R,start,at(Math.min(rpm,max)));g.stroke()
- for(let n=0;n<=8;n++){
+ for(let n=0;n<=9;n++){
   const a=at(n*1000),c=Math.cos(a),s=Math.sin(a)
   g.strokeStyle=n*1000>=redline?'#ff5a62':'#e8f5ff';g.lineWidth=4
   g.beginPath();g.moveTo(cx+c*(R-17),cy+s*(R-17));g.lineTo(cx+c*(R-32),cy+s*(R-32));g.stroke()
