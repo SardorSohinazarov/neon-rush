@@ -13,8 +13,8 @@ function installAgera(T,car,wheels,panels,interior){
  const tail=[]
  for(const w of wheels){
   const {pivot}=w
-  w.radius=pivot.position.z<0?RS.frontRadius:RS.rearRadius
-  pivot.position.z=Math.sign(pivot.position.z)*RS.wheelbase/2
+  w.radius=pivot.position.z<0?profiles.agera.frontRadius:profiles.agera.rearRadius
+  pivot.position.z=Math.sign(pivot.position.z)*profiles.agera.wheelbase/2
   const wheel=w.wheel=new T.Group()
   pivot.clear()
   pivot.add(wheel)
@@ -45,7 +45,7 @@ function installAgera(T,car,wheels,panels,interior){
    geometry.setAttribute(key,new T.BufferAttribute(decode(attributes[i],Float32Array),i===2?2:3))
   const indices=decode(attributes[3],Uint32Array)
   // Align the two axles with the physics pivots, converting centimetres to metres.
-  const scale=RS.wheelbase/253.42
+  const scale=profiles.agera.wheelbase/253.42
   geometry.rotateY(Math.PI).scale(scale,scale,scale).translate(0,0,-1.97*scale)
   const pos=geometry.attributes.position
   function attach(parent,g,index){
@@ -73,7 +73,7 @@ function installAgera(T,car,wheels,panels,interior){
     const half=select((a,b,c)=>(pos.getX(a)+pos.getX(b)+pos.getX(c))*x>0)
     const g=geometry.clone().translate(-x,-(front ? 30.89 : 33.09)*scale,-z)
 
-    const fit=(front?RS.frontRadius:RS.rearRadius)/((front?31.04:33.32)*scale)
+    const fit=(front?profiles.agera.frontRadius:profiles.agera.rearRadius)/((front?31.04:33.32)*scale)
     g.scale(1,fit,fit)
     attach(name.endsWith('Caliper')||name.endsWith('Diff')?pivot:wheel,g,half)
    }

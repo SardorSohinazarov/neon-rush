@@ -4,6 +4,7 @@ function buildCoupe(T,car,panels,wheels,radius){
  const led=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide})
  const paint=finish(0xbac1cb,{metalness:.66,roughness:.25,clearcoat:1,clearcoatRoughness:.04})
  // Sky, horizon and road reflections on the clear coat.
+ paint.userData.bodyPaint=true
  const sky=document.createElement('canvas')
  sky.width=256;sky.height=128
  const ctx=sky.getContext('2d'),gradient=ctx.createLinearGradient(0,0,0,128)

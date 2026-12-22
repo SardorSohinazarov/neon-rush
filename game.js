@@ -62,11 +62,10 @@ scene.add(light,light.target)
 const cube=new T.BoxGeometry(), car=new T.Group()
 scene.add(car)
 const panels=[]
-const wheels=[],tyreRadius=.39
-const shadow=buildCoupe(T,car,panels,wheels,tyreRadius)
-panels.splice(0,panels.length,...batchMeshes(T,car,[shadow,car.userData.wing,...wheels.map(w=>w.pivot)]))
-const interior=buildInterior(T,car,touchDevice)
-const agera=installAgera(T,car,wheels,panels,interior)
+const profile=selectPhysics()
+const wheels=[]
+const model=buildRoadCar(T,car,wheels,panels,profile)
+const {shadow,interior,eye}=model
 // Bake each panel into car space so adjoining surfaces crease together.
 for(const m of panels){
  m.updateMatrix()
@@ -107,11 +106,11 @@ function reshape(hit){
  }
 }
 function steerAngle(){
- return -steer*RS.steeringLock/(1+(Math.abs(v)/14)**2)
+ return -steer*profile.steeringLock/(1+(Math.abs(v)/profile.steerSpeed)**2)
 }
 function tyreAngle(x,z){
  const angle=steerAngle()
- return z<0?Math.atan2(RS.wheelbase*Math.sin(angle),RS.wheelbase*Math.cos(angle)+x*Math.sin(angle)):0
+ return z<0?Math.atan2(profile.wheelbase*Math.sin(angle),profile.wheelbase*Math.cos(angle)+x*Math.sin(angle)):0
 }
 // City blocks, in metres
 const parts=[], buildings=[], limit=332
@@ -130,11 +129,15 @@ for(let i=-4;i<4;i++)for(let j=-4;j<4;j++){
   block(x,.06,z+s*28,56,.04,.16,0xff4190)
   for(const t of [-1,1]){
    const X=x+s*14,Z=z+t*14,h=8+Math.floor(random()**2*46)
-   block(X,h/2,Z,22,h,22,0x241d41)
-   buildings.push({x:X,z:Z,h})
+   const isGarage=X===garage.x&&Z===garage.z
+   if(isGarage)buildGarage(T,scene,block,buildings,h)
+   else{
+    block(X,h/2,Z,22,h,22,0x241d41)
+    buildings.push({x:X,z:Z,h})
+   }
    const tint=random()<.5?0xe76eac:0x718bce
-   for(let k=3;k<h;k+=3)block(X,k,Z,22.1,.23,22.1,tint)
-   block(X,2,Z,22.15,.65,22.15,0xffc894)
+   for(let k=isGarage?6:3;k<h;k+=3)block(X,k,Z,22.1,.23,22.1,tint)
+   if(!isGarage)block(X,2,Z,22.15,.65,22.15,0xffc894)
    block(x+s*27,3,z+t*24,.2,6,.2,0x17152e)
    block(x+s*27,6,z+t*24,1.8,.18,1.8,0xffefbf)
   }
@@ -159,7 +162,7 @@ parts.forEach(([m,c],i)=>{city.setMatrixAt(i,m);city.setColorAt(i,c)})
 scene.add(city)
 const keys=new Set(),clock=new T.Clock()
 let x,z,v,yaw,heading,steer,spin,slip,drifting
-const engine=new Powertrain(RS.rearRadius,RS.mass)
+const engine=new Powertrain(profile)
 const readout=document.querySelector("#transmission")
 const driftLabel=document.querySelector('#drift')
 // Reuse the oldest rubber marks and smoke puffs during long runs.
@@ -198,7 +201,7 @@ function updateEngine(dt,t){
  motor.frequency.setTargetAtTime(rpm/120,t,.03)
  tone.frequency.setTargetAtTime((420+rev*2500+load*1050+engine.boost*650)*(inside?.62:1),t,.06)
  exhaust.gain.setTargetAtTime(.07+load*.17+rev*.12,t,.06)
- const level=(.046+rev*.08+load*.125)*(1-.6*engine.shift/.24)
+ const level=(.046+rev*.08+load*.125)*(1-.55*engine.shift/profile.shiftTime)
  engineGain.gain.setTargetAtTime(muted?0:level,t,.045)
 }
 function startSound(){
@@ -227,7 +230,7 @@ function startSound(){
  // Four V8 firing pulses per revolution at the eighth harmonic.
  motor=audio.createOscillator()
  const harmonics=new Float32Array(41)
- for(const [n,a] of [[1,.06],[2,.22],[3,.09],[4,.56],[6,.24],[8,1],[10,.16],[12,.38],[16,.54],[20,.21],[24,.28],[32,.15],[40,.09]])harmonics[n]=a
+ for(const [n,a] of [[1,.06],[2,.22],[3,.09],[4,.56],[6,.24],[8,1],[10,.16],[12,.38],[16,.54],[20,.21],[24,.28],[32,.15],[40,.09]])harmonics[Math.max(1,Math.round(n*profile.cylinders/8))]+=a
  motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics))
  motor.frequency.value=8
  tone=audio.createBiquadFilter()
@@ -261,8 +264,8 @@ function effects(dt){
  for(let i=0;i<2;i++){
   if(!wheels[1+i*2].grounded||vehicle.chassis.position.y>1){last[i]=null;continue}
   const offset=i? .95:-.95
-  const X=x+offset*Math.cos(yaw)+RS.wheelbase/2*Math.sin(yaw)
-  const Z=z-offset*Math.sin(yaw)+RS.wheelbase/2*Math.cos(yaw)
+  const X=x+offset*Math.cos(yaw)+profile.wheelbase/2*Math.sin(yaw)
+  const Z=z-offset*Math.sin(yaw)+profile.wheelbase/2*Math.cos(yaw)
   const prev=last[i]
   if(prev){
    const dx=X-prev.X,dz=Z-prev.Z,len=Math.hypot(dx,dz)
@@ -353,15 +356,15 @@ function collisionEffects(dt){
  ends.needsUpdate=true
  streaks.setDrawRange(0,sparks.length*2)
 }
-const vehicle=makeVehicle()
+const vehicle=makeVehicle(profile)
 let accumulator=0
 const rig={snap:true,angle:0,bank:0,surge:0,look:0,vx:0,vz:0,distance:7.3}
-function reset(startX=3){
+function reset(startX=garage.x,startZ=garage.spawnZ){
  rig.snap=true
  accumulator=0
  engine.reset()
  for(const {pivot,wheel} of wheels)pivot.rotation.y=wheel.rotation.x=0
- vehicle.resetBody(startX,42)
+ vehicle.resetBody(startX,startZ)
  reshape(null)
  hit=null
  shake=cooldown=sparks.length=0
@@ -370,21 +373,76 @@ function reset(startX=3){
  last.fill(null)
  marks.count=markIndex=0
  for(const p of puffs)p.visible=false
- x=startX;z=42;v=yaw=heading=steer=spin=slip=0
+ x=startX;z=startZ;v=yaw=heading=steer=spin=slip=0
  drifting=false
 }
 reset()
-let inside=true
+let parked=true,inside=false
+engine.rpm=0
+document.body.classList.add('parked')
+const ignition=document.getElementById('ignition')
+let engineRunning=false
+ignition.onclick=()=>{
+ if(engineRunning&&vehicle.chassis.velocity.length()>.25)return
+ engineRunning=!engineRunning
+ parked=!engineRunning
+ document.body.classList.toggle('parked',parked)
+ ignition.blur()
+ keys.clear()
+ keyboard.clear()
+ fingers.clear()
+ inside=false
+ seat()
+ rig.snap=true
+ camera.clearViewOffset()
+ if(parked){
+  vehicle.chassis.velocity.setZero()
+  vehicle.chassis.angularVelocity.setZero()
+  engine.reset()
+  v=lateral=0
+  volume?.gain.setTargetAtTime(0,audio.currentTime,.02)
+ }
+ engine.rpm=engineRunning?profile.idle:0
+ setDashboardPower(engineRunning)
+ ignition.setAttribute('aria-pressed',String(engineRunning))
+ ignition.querySelector('span').textContent=engineRunning?'STOP ENGINE':'START ENGINE'
+ if(engineRunning){
+  muted=false
+  startSound()
+  if(audio)updateEngine(0,audio.currentTime)
+ }else if(engineGain){
+  engineGain.gain.setTargetAtTime(0,audio.currentTime,.035)
+ }
+}
+window.addEventListener('focus',()=>{
+ if(engineRunning)muted=false
+})
 let orbit=0,dragX=null,dragY=0,zoom=0,tilt=0
 function seat(){
- agera.seat(inside)
+ model.seat(inside)
  document.body.classList.toggle('inside',inside)
- car.userData.glass.visible=!inside // nearly invisible from the seat, but costly to fill
  for(const glass of interior.side)glass.visible=inside
 }
 seat()
+const previewAngle=2.47
+let garageCameraProgress=0
+const garageControls=document.getElementById('garage')
+function inGarage(x,z){
+ return Math.abs(x-garage.x)<11 && Math.abs(z-garage.z)<11
+}
+const paintMenu=setupPaint(T,car,profile,{
+ available:()=>inGarage(x,z),
+ preview(){
+  keys.clear()
+  const wasInside=inside
+  inside=false
+  seat()
+  rig.snap=true
+  return ()=>{camera.clearViewOffset();inside=wasInside;seat();rig.snap=true}
+ }
+})
 renderer.domElement.onpointerdown=e=>{
- if(e.button!==0)return
+ if(parked||e.button!==0)return
  renderer.domElement.setPointerCapture(e.pointerId)
  dragX=e.clientX
  dragY=e.clientY
@@ -408,12 +466,20 @@ onkeydown=e=>{
  press(e)
 }
 function press(e){
+ if(parked){
+  if(e.code==="Escape")paintMenu.close()
+  if(e.code==="KeyG"&&!e.repeat)toggleQuality()
+  return
+ }
+ paintMenu.close()
  document.querySelector('footer').hidden=true
  if(!e.repeat&&e.code==='KeyM')engine.manual=!engine.manual
  if(!e.repeat&&engine.manual&&['KeyQ','KeyE'].includes(e.code))
   engine.change(engine.gear+(e.code==='KeyE'?1:-1),v)
  if(e.code==='KeyG'&&!e.repeat)toggleQuality()
  if(e.code==='KeyC'&&!e.repeat){
+  garageCameraProgress=1
+  camera.clearViewOffset()
   inside=!inside
   orbit=tilt=0
   seat()
@@ -426,8 +492,8 @@ function press(e){
  if(['KeyW','ArrowUp'].includes(e.code))document.body.classList.add('driving')
  if(e.code==='KeyR')document.body.classList.remove('driving')
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
- if(e.code==='KeyT'&&!e.repeat)reset(8)
- if(e.code==='KeyY'&&!e.repeat)reset(6)
+ if(e.code==='KeyT'&&!e.repeat)reset(8,42)
+ if(e.code==='KeyY'&&!e.repeat)reset(6,42)
  keys.add(e.code);if(e.code==='KeyR')reset()
 }
 function release(code){
@@ -479,16 +545,19 @@ onblur=()=>{
 const held=(a,b)=>Number(keys.has(a)||keys.has(b))
 function blocked(X,Z,r){
  return Math.max(Math.abs(X),Math.abs(Z))+r>=limit ||
- buildings.some(b=>Math.abs(X-b.x)<11+r && Math.abs(Z-b.z)<11+r)
+ buildings.some(b=>!b.overhead&&Math.abs(X-b.x)<(b.w??22)/2+r && Math.abs(Z-b.z)<(b.d??22)/2+r)
 }
 const instruments=interior.screen.getContext('2d')
 let clusterState='',clusterTime=0,mirrorFrame=0,mirrorIndex=0
-function cockpit(speed,dt){
- interior.wheel.rotation.z=steerAngle()/RS.steeringLock*1.35*Math.PI*2
+function updateDashboard(speed,dt){
  clusterTime-=dt
  if(clusterTime<=0){
   clusterTime=1/30
-  const now={rpm:Math.round(engine.rpm/40)*40,redline:engine.redline,gear:engine.gear,manual:engine.manual,
+  // Needle self-test only. The engine itself stays at idle.
+  const progress=Math.min(1,(performance.now()-ignitionTime)/1350)
+  const sweep=Math.sin(progress*Math.PI)**2
+  const displayRPM=engine.rpm+(engine.redline-engine.rpm)*sweep
+  const now={parked,rpm:Math.round(displayRPM),redline:engine.redline,gear:engine.gear,manual:engine.manual,
    speed:Math.round(speed*3.6)/3.6,boost:Math.round(engine.boost*50)/50,brake:engine.braking?1:Math.round(slip*50)/50}
   const state=JSON.stringify(now)
   if(state!==clusterState||now.rpm>engine.redline-300){
@@ -497,6 +566,21 @@ function cockpit(speed,dt){
    interior.screenTexture.needsUpdate=true
   }
  }
+}
+let ignitionTime=0
+function setDashboardPower(on){
+ ignitionTime=performance.now()
+ clusterState=''
+ clusterTime=0
+ interior.cabinLight.intensity=on ? .22 : 0
+ instruments.fillStyle='#030406'
+ instruments.fillRect(0,0,1024,440)
+ interior.screenTexture.needsUpdate=true
+}
+setDashboardPower(false)
+function cockpit(speed,dt){
+ interior.wheel.rotation.z=steerAngle()/profile.steeringLock*profile.turns*Math.PI
+ if(engineRunning)updateDashboard(speed,dt)
  // Refresh one mirror every other frame to keep the main view smooth.
  if(mirrorFrame++%2)return
  const m=interior.mirrors[mirrorIndex++%interior.mirrors.length]
@@ -541,11 +625,45 @@ function followCamera(dt,speed){
  // Wrap the angular error at +/- pi so crossing north never spins the camera.
  const error=Math.atan2(Math.sin(target-rig.angle),Math.cos(target-rig.angle))
  rig.angle=target-(snap?0:clamp(error*Math.exp(-dt*(6.5-1.7*fast)),-.46,.46))
- return rig.angle+orbit
+ return rig.angle+orbit+(paintMenu.previewing?previewAngle:0)
 }
 function frame(){
  const elapsed=clock.getDelta(),dt=Math.min(elapsed,.05)
  quality.tick(elapsed)
+ if(engineRunning){
+  interior.cabinLight.intensity=.22+1.05*Math.min(1,(performance.now()-ignitionTime)/420)
+  if(!inside)updateDashboard(Math.hypot(v,lateral),dt)
+ }
+ if(parked||paintMenu.previewing){
+  // Show the active vehicle at the garage without moving its physics body.
+  const px=paintMenu.previewing?garage.x:x,pz=paintMenu.previewing?garage.spawnZ:z
+  const facing=paintMenu.previewing?0:yaw
+  car.position.set(px,0,pz)
+  car.rotation.set(0,facing,0)
+  light.position.copy(car.position).addScaledVector(sunward,6)
+  light.target.position.copy(car.position)
+  const portrait=innerWidth<=560
+  const menu=document.getElementById(paintMenu.choosing?'picker':paintMenu.previewing?'palette':'choice').getBoundingClientRect()
+  const left=portrait||paintMenu.previewing&&!paintMenu.choosing?0:menu.right
+  const bottom=paintMenu.choosing? (portrait?innerHeight-menu.top:0) : (paintMenu.previewing?innerHeight-menu.top:0)
+  shadow.position.y=inGarage(px,pz) ? .067 : .016
+  const h=profile.dimensions[1]*.49
+  const distance=profile.dimensions[2]/2+Math.max(2.75,innerHeight*5.65/(innerWidth-left),innerHeight*2.5/(innerHeight-bottom))
+  // Reverse along the same arc if Stop is pressed before the move finishes.
+  const rear=engineRunning&&!paintMenu.previewing
+  garageCameraProgress=T.MathUtils.clamp(garageCameraProgress+(rear?1:-1)*elapsed/1.8,0,1)
+  const blend=T.MathUtils.smoothstep(garageCameraProgress,0,1)
+  const angle=facing+previewAngle*(1-blend)
+  const radius=T.MathUtils.lerp(distance,7.3,blend)
+  const cameraY=T.MathUtils.lerp(h+1,3.8+eye[1]-1.098,blend)
+  camera.fov=T.MathUtils.lerp(48,62,blend)
+  camera.setViewOffset(innerWidth,innerHeight,-left/2*(1-blend),bottom/2*(1-blend),innerWidth,innerHeight)
+  camera.position.set(px+radius*Math.sin(angle),cameraY,pz+radius*Math.cos(angle))
+  camera.lookAt(px-7.3*Math.sin(facing)*blend**3,T.MathUtils.lerp(h,.65,blend),pz-7.3*Math.cos(facing)*blend**3)
+  renderer.render(scene,camera)
+  requestAnimationFrame(frame)
+  return
+ }
  accumulator+=dt
  while(accumulator>=1/120){
   vehicle.step(1/120)
@@ -555,8 +673,9 @@ function frame(){
  effects(dt)
  driftLabel.hidden=!drifting
  if(dragX===null){orbit=T.MathUtils.damp(orbit,0,6,dt);tilt=T.MathUtils.damp(tilt,0,6,dt)}
- car.userData.wing.rotation.x=-vehicle.wingAngle
- agera.brake(engine.braking||keys.has('Space'))
+ if(car.userData.wing)car.userData.wing.rotation.x=-vehicle.wingAngle
+ model.brake(engine.braking||keys.has('Space'))
+ ignition.disabled=vehicle.chassis.velocity.length()>.25
  const speed=Math.hypot(v,lateral)
  const view=followCamera(dt,speed)
  const sx=Math.sin(view),cz=Math.cos(view)
@@ -566,30 +685,47 @@ function frame(){
  car.position.copy(chassis.position).add(new T.Vector3(0,-height,-vehicle.offset).applyQuaternion(car.quaternion))
  light.position.copy(car.position).addScaledVector(sunward,6)
  light.target.position.copy(car.position)
+ const atGarage=inGarage(x,z)
+ if(garageControls.hidden===atGarage)garageControls.hidden=!atGarage
+ shadow.position.y=atGarage ? .067 : .016
  shadow.visible=Math.abs(base)<.08 && car.quaternion.x**2+car.quaternion.z**2<.02
  if(inside){
   // The head lags the body, looks into the bend and picks up engine and road buzz.
   const t=performance.now()/1000,buzz=.00022+.0009*engine.throttle*engine.rpm/engine.redline+.0011*Math.min(1,speed/70)
   rig.look=T.MathUtils.damp(rig.look,steerAngle()*.42*Math.min(1,speed/6),4,dt)
-  camera.position.set(-.38-.034*rig.bank+buzz*Math.sin(t*71),1.098+buzz*Math.sin(t*93)-.008*Math.abs(rig.surge),.305+.036*rig.surge)
+  camera.position.set(eye[0]-.034*rig.bank+buzz*Math.sin(t*71),eye[1]+buzz*Math.sin(t*93)-.008*Math.abs(rig.surge),eye[2]+.036*rig.surge)
    .applyQuaternion(car.quaternion).add(car.position)
   camera.quaternion.copy(car.quaternion)
   camera.rotateY(orbit+rig.look-.064)
   camera.rotateX(-.175+tilt+.02*rig.surge)
   camera.rotateZ(-.026*rig.bank)
  }else{
- const inspecting=dragX!==null||Math.abs(orbit)>.01
+ const inspecting=paintMenu.previewing||dragX!==null||Math.abs(orbit)>.01
  zoom=T.MathUtils.damp(zoom,inspecting?1:0,9,dt)
- let d=7.3-2.75*zoom+.34*rig.surge*(1-zoom)
+ let d=7.3-(paintMenu.previewing?2.05:2.75)*zoom+.34*rig.surge*(1-zoom)
  for(let i=1;i<=d;i+=.25){
   if(blocked(x+i*sx,z+i*cz,.4)){d=i-.25;break}
  }
  rig.distance=Math.min(d,T.MathUtils.damp(rig.distance,d,7,dt))
  d=rig.distance
- camera.position.set(x+d*sx,(3.8-2.31*zoom)+base,z+d*cz)
+ camera.position.set(x+d*sx,(3.8-2.31*zoom+(eye[1]-1.098))+base,z+d*cz)
  const look=d*(1-zoom)
- camera.lookAt(x-look*sx,.65+base,z-look*cz)
+ camera.lookAt(x-look*sx,(paintMenu.previewing ? .25 : .65)+base,z-look*cz)
  camera.rotateZ(-.027*rig.bank*(1-zoom))
+ }
+ // The start camera follows the live car, even if the driver accelerates immediately.
+ if(!inside&&garageCameraProgress<1){
+  garageCameraProgress=Math.min(1,garageCameraProgress+elapsed*(speed>.2?2:1/1.8))
+  const t=T.MathUtils.smoothstep(garageCameraProgress,0,1)
+  const h=profile.dimensions[1]*.49
+  const left=innerWidth<=560?0:document.getElementById('choice').getBoundingClientRect().right
+  const start=profile.dimensions[2]/2+Math.max(2.75,innerHeight*5.65/(innerWidth-left))
+  const angle=view+previewAngle*(1-t),radius=T.MathUtils.lerp(start,rig.distance,t)
+  camera.fov=T.MathUtils.lerp(48,camera.fov,t)
+  camera.setViewOffset(innerWidth,innerHeight,-left/2*(1-t),0,innerWidth,innerHeight)
+  camera.position.set(x+radius*Math.sin(angle),T.MathUtils.lerp(h+1,camera.position.y,t),z+radius*Math.cos(angle))
+  camera.lookAt(x-sx*rig.distance*t**3,T.MathUtils.lerp(h,.65, t)+base,z-cz*rig.distance*t**3)
+  if(t===1)camera.clearViewOffset()
  }
  if(shake>.005){
   camera.translateX((Math.random()-.5)*.25*shake)

@@ -54,6 +54,59 @@ body.driving footer{opacity:0}
 @media(max-width:900px){footer{bottom:calc(5vh + 110px);max-width:92vw}}
 body.inside strong{font-size:7vh}
 #transmission{color:#57fff5;letter-spacing:1px;font-size:14px}body.inside #transmission{display:none}footer{max-width:68vw;line-height:1.7}</style>
+<style>
+#garage{position:fixed;z-index:4;bottom:max(9px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap}
+#garage button,#physics{color:white;background:#100e29ee;border:1px solid #57fff577;border-radius:12px;font:bold 13px Arial;cursor:pointer;padding:0 10px;height:40px;vertical-align:middle}
+#garage i{display:inline-block;width:17px;height:17px;border-radius:50%;vertical-align:middle;border:1px solid #ffffff99;margin-right:6px}
+#palette{background:#100e29ef;border:1px solid #57fff55c;border-radius:16px;padding:7px;max-width:92vw;text-align:center;box-shadow:0 5px 25px #08051566}
+#palette button{border-radius:50%;width:clamp(31px,5vw,43px);height:clamp(31px,5vw,43px);margin:2px;padding:0;border:2px solid #ffffff44;font-size:18px}
+#palette button[aria-pressed=true]{outline:2px solid #57fff5;outline-offset:1px}
+#palette #done{width:auto;padding:0 12px;border-radius:10px;background:#57fff5;color:#111028;font-size:13px}
+#palette input{width:36px;height:33px;background:transparent;vertical-align:middle;border:none;cursor:pointer}
+#paintTitle{display:block;font:600 13px Arial;letter-spacing:.4px;margin:3px 0 7px}
+body.parked :is(header,footer,aside,#pad .steer,#pad .pedals,[data-code]),body.painting #pad .pedals,body.painting #pad .steer,body.painting aside,body.painting header,body.painting #pad .tools,body.painting #gear,body.painting footer{display:none}
+@media(max-width:560px){#garage{bottom:calc(90px + env(safe-area-inset-bottom))}#palette{white-space:normal;width:280px}}
+#choice,#picker{position:fixed;left:max(12px,env(safe-area-inset-left));top:43%;transform:translateY(-50%)}
+#garage{transform:none;left:auto;bottom:auto;top:0}
+#choice:not([hidden]){display:grid;gap:5px}
+#garage #carsButton{height:auto;padding:3px 7px 7px}
+#carsButton img{display:block;width:78px;height:39px;object-fit:contain}
+#palette{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%)}
+#picker{top:50%;padding:12px;border:1px solid #57fff555;border-radius:18px;background:#100e29ed;box-shadow:0 12px 44px #08041577}
+.pickTitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:15px}
+#garage #cancelCar{font-size:22px;width:34px;height:34px;padding:0}
+#carList{display:grid;gap:7px}
+#carList button{display:flex;align-items:center;gap:10px;text-align:left;height:clamp(58px,19vh,110px);background:linear-gradient(120deg,#333050,#181632);border-color:#ffffff20}
+#carList button:is(:hover,[aria-pressed=true]){background:linear-gradient(125deg,#29505e,#14243c);border-color:#57fff5}
+#carList img{width:clamp(92px,15vw,164px);filter:drop-shadow(0 6px 5px #0007)}
+#carList small{letter-spacing:.5px;color:#75efe6}
+@media(max-height:460px){#choice{top:33%}#garage #paintButton{height:32px}}
+@media(max-width:560px){
+ #picker{top:auto;bottom:max(10px,env(safe-area-inset-bottom));transform:none;right:12px;padding:9px}
+ #carList{grid-template-columns:repeat(3,1fr);gap:4px}
+ #carList button{flex-direction:column;justify-content:center;gap:3px;text-align:center;padding:2px;font-size:12px;height:106px}
+ #carList img{width:24vw;max-width:115px}
+ #carList small{font-size:10px}
+}
+#ignition{display:none;position:fixed;z-index:4;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);align-items:center;gap:11px;padding:12px 23px;border:1px solid #a6fff6;background:#57fff5;color:#111028;font:900 14px Arial;letter-spacing:1px;border-radius:28px;box-shadow:0 0 24px #57fff540;cursor:pointer;touch-action:manipulation}
+body:not(.painting) #ignition:not(:disabled){display:flex}
+body:not(.parked) #ignition{font-size:11px;padding:7px 12px;bottom:8px}
+body:not(.parked) #ignition svg{width:15px;height:15px}
+#ignition[aria-pressed=true]{color:#fff;background:#56162a;border-color:#ff7093;box-shadow:0 0 20px #ff407044}
+#ignition:active{scale:.98}
+</style>
+<button id="ignition" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg><span>START ENGINE</span></button>
+<div id="garage">
+ <div id="choice"><button id="carsButton" aria-expanded="false" aria-controls="picker">Mashina</button>
+ <button id="paintButton" aria-controls="palette" aria-expanded="false"><i></i>Rang</button></div>
+ <section id="picker" hidden aria-label="Mashina tanlash">
+  <div class="pickTitle">Mashina tanlash <button id="cancelCar" aria-label="Yopish">×</button></div>
+  <div id="carList"></div>
+ </section>
+ <div id="palette" hidden><span id="paintTitle" aria-live="polite"></span><span id="swatches"></span>
+ <input type="color" id="customPaint" aria-label="Boshqa rang" title="Boshqa rang">
+ <button id="done">Tayyor</button></div>
+</div>
 <nav id="pad" aria-label="Boshqaruv">
  <div class="tools"><button data-code="KeyC">Kamera</button><button data-code="KeyR">Tiklash</button><button data-quality>Sifat</button><button id="full" hidden>⛶ Ekran</button></div>
  <div class="steer"><button data-code="KeyA" aria-label="Chap">◀</button><button data-code="KeyD" aria-label="O‘ng">▶</button></div>
@@ -64,6 +117,10 @@ body.inside strong{font-size:7vh}
 <header>NEON <b>RUSH</b><small>01 / ERKIN HAYDASH</small></header>
 <footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <b>T</b> Tramplin　 <b>Y</b> Yonlama　 <b>G</b> Sifat　 <b>R</b> Tiklash</footer>
 <aside><small id="transmission"></small><b id="drift" hidden>DRIFT</b><br><strong id="speed">000</strong> KM/H<div id="bar"></div></aside>
-<script src="three.min.js"></script><script src="cannon.js"></script><script src="powertrain.js?v=8"></script><script src="vehicle.js?v=8"></script><script src="coupe.js?v=8"></script><script src="performance.js?v=8"></script><script src="interior.js?v=8"></script><script src="agera-rs.data.js"></script><script src="agera.js?v=8"></script><script src="game.js?v=8"></script></html>
-
-
+<script src="three.min.js"></script><script src="cannon.js"></script><script src="profiles.js?v=picker1"></script><script src="powertrain.js?v=cars1"></script><script src="vehicle.js?v=garage1"></script><script src="performance.js?v=8"></script><script>
+{
+ const id=new URL(location.href).searchParams.get('car')
+ const packs=['g63','malibu'].includes(id)?[id]:['chimera']
+ for(const name of packs)document.write('<script src="'+name+'.data.js?v=dash1"><\/script>')
+}
+</script><script src="interior.js?v=dash1"></script><script src="road-car.js?v=dash1"></script><script src="paint.js?v=zone1"></script><script src="garage.js"></script><script src="game.js?v=zone1"></script></html>

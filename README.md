@@ -20,7 +20,27 @@ O‘yin salon ichidan boshlanadi. Atrofga qarash yoki tashqi kamerada mashinani 
 
 Three.js r160 va cannon-es 0.20.0 kutubxonalari loyiha bilan birga tarqatiladi. Litsenziyalar three-LICENSE.txt va cannon-LICENSE.txt fayllarida.
 
-## Koenigsegg Agera RS
+## Koenigsegg Agera RS (archived exterior)
 [Koenigsegg Agera RS](https://sketchfab.com/3d-models/koenigsegg-agera-rs-a30e098257254fcfa1323f2841e26d13) by [RongstadJ](https://sketchfab.com/RongstadJ), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Adapted for Neon Rush with compressed textures, rescaled geometry, articulated wheels and spoiler, and brake lighting.
 Rebuild the offline asset with Node and sharp installed using `node pack-agera.cjs koenigsegg_agera_rs.glb`.
+
+## Mashina fizikasi
+
+Ekranning pastidagi ro‘yxatdan profilni tanlang. O‘yin qaytadan boshlanadi. Profilni havolada ham tanlash mumkin (`?car=agera`, `?car=malibu`, `?car=g63`). Har bir profil o‘z kuzovi va salonini yuklaydi. Agera RS fizikasi bilan Chimera kuzovi va saloni ishlatiladi. Malibu 2LZ uchun Malibu XL, 2020 G63 uchun 2019 G63 fizika sozlamalari saqlangan.
+
+Yangi mashina qo‘shish uchun `profiles.js` ichida mavjud profilni yangi kalitga nusxalang. `frontDrive` old o‘qqa uzatiladigan moment ulushi, `rearShare` esa orqa o‘qdagi statik og‘irlik ulushi. `height` og‘irlik markazi balandligi. O‘lchamlar metrda, massa kg, quvvat kW. `torque` nuqtalarini RPM bo‘yicha o‘sish tartibida Nm bilan yozing. `ratios` birinchi elementi orqaga yurish nisbatidir. `springs`, `damping` va `corner` juftliklarida old o‘q birinchi turadi. `limit` km/soatda, elektron cheklovsiz avtomobil uchun null.
+
+Manbalar:
+- [Koenigsegg Agera RS](https://www.koenigsegg.com/technical-specifications-agera-rs) — benzinli dvigatel bo‘limi, massa, aerodinamika, shina va baza.
+- [Chevrolet Uzbekistan Malibu XL](https://chevrolet.uz/storage/images/catalog_auto/14/broshura-chevrolet-malibu-xl.pdf) — 174 kW, 350 Nm, 2.83 m baza, 220 km/soat.
+- [Mercedes-AMG G63 2019](https://media.mbusa.com/news/2019-mercedes-amg-g63-specifications) — massa, 40/60, dvigatel va 9 uzatma nisbati.
+
+Malibu massasi, ayrim uzatma nisbatlari, moment egri chiziqlari, og‘irlik markazi, shina ilashishi, aerodinamik qarshilik va osma sozlamalari simulyatsiya uchun taxminiy. Yangi profilni `test-physics.cjs` dagi ro‘yxat va tezlanish maqsadlariga qo‘shib, `node test-physics.cjs` bilan tekshiring.
+
+## 3D model credits
+
+- [2021 Chevrolet Malibu 2LZ Premier](https://sketchfab.com/3d-models/2021-chevrolet-malibu-2lz-premier-c1e8e127ce114b14a166e93100642424) by twr422, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [2020 Mercedes-Benz G-Class AMG G 63](https://sketchfab.com/3d-models/2020-mercedes-benz-g-class-amg-g-63-64db1862be754722bbf4f23695bf06a5) and [2024 Koenigsegg Chimera](https://sketchfab.com/3d-models/2024-koenigsegg-chimera-0ddda2cb52254fc29fe3c6b0a1181f24) by Ddiaz Design. Adapted assets under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+Adaptations include geometry extraction, texture compression, movable steering and wheel groups, and live mirror surfaces. With Node, three@0.160.0 and sharp installed, rebuild using `node pack-cars.cjs malibu <source.glb>` or `node pack-cars.cjs g63 <source.glb>`.
