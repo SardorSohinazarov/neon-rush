@@ -79,7 +79,7 @@ function saroyGround(T,root,order){
   mesh.renderOrder=order;mesh.receiveShadow=true
   root.add(mesh)
  }
- return {rect,ring,finish}
+ return {tri,rect,ring,finish}
 }
 
 function buildTashkentSaroy({T,kit,buildings,surface}){

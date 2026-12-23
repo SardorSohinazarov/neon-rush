@@ -329,7 +329,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
 
  // Detailed buildings, sharing one facade texture.
  const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
- for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentSaroyMetro])build({T,kit,buildings,surface})
+ for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentSaroyMetro,buildTashkentOpera])build({T,kit,buildings,surface})
  const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
  kit.finish()
  // Red and white barriers close the streets at the edge of the map.

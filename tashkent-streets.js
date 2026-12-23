@@ -74,13 +74,16 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  const taken=(x,z,r=0)=>areas.some(a=>x>a.x0-r&&x<a.x1+r&&z>a.z0-r&&z<a.z1+r&&(inside(a.p,x,z)||r&&[[r,0],[-r,0],[0,r],[0,-r]].some(([u,v])=>inside(a.p,x+u,z+v))))
  // Solid things that stand here already, in their own turned axes.
  const standing=buildings.filter(b=>!b.overhead)
- const hits=(x,z,r)=>standing.some(b=>{
+ const nearby=new Map()
+ const file=b=>{const k=floor(b.x/60)*4096+floor(b.z/60);if(!nearby.has(k))nearby.set(k,[]);nearby.get(k).push(b)}
+ standing.forEach(file)
+ const hits=(x,z,r)=>[-1,0,1].some(i=>[-1,0,1].some(j=>(nearby.get((floor(x/60)+i)*4096+floor(z/60)+j)||[]).some(b=>{
   const u=x-b.x,v=z-b.z
   if(abs(u)>60||abs(v)>60)return false
   const c=cos(b.angle||0),s=sin(b.angle||0)
   return abs(u*c-v*s)<(b.w??22)/2+r&&abs(u*s+v*c)<(b.d??22)/2+r
- })
- function stand(box){buildings.push(box);standing.push(box)}
+ })))
+ function stand(box){buildings.push(box);file(box)}
 
  // Walk along a street: position, direction, width, whether the width is steady, distance.
  function walk(line,step,visit,from=step/2){
@@ -521,18 +524,18 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
    const e=u=>[x-dz*(w/2+u),z+dx*(w/2+u)]
    const open=u=>{const q=e(u);return !outside(...q)&&!pit(...q,road)&&!covered(...q,id,.35)&&!taken(...q)&&!onZebra(...q,3.4)}
    let room=0,from=Infinity,to=0
-   if(open(.3))for(room=.5;room<10&&open(room+.25);)room+=.25
+   if(open(.3))for(room=.5;room<6.5&&open(room+.5);)room+=.5
    for(let u=.3;u<room;u+=.25)if(onPath(...e(u),-.05)){if(from===Infinity)from=u;if(u-to<.6||!to)to=u}
    const behind=from<3.6,base=behind?to+.2:1.57,limit=behind?room:min(room,from)
    const now={e,base,limit,room,from,ok:limit-base>=1.2&&!nearStop(...e(2),1)}
    if(last&&now.ok&&last.ok&&hypot(e(0)[0]-last.e(0)[0],e(0)[1]-last.e(0)[1])<4&&abs(base-last.base)<1.3){
     const strip=(layer,a,c,colour)=>layer.quad(last.e(a(last)),e(a(now)),e(c(now)),last.e(c(last)),colour)
     if(!behind)strip(tiles,()=>.26,()=>1.5,BRICK)
-    else if(from>.8&&last.from>.8&&last.from<9)strip(tiles,()=>.26,q=>q.from,BRICK)
+    else if(from>.8&&last.from>.8&&last.from<6.6)strip(tiles,()=>.26,q=>q.from,BRICK)
     strip(lawn,q=>q.base,q=>min(q.limit,q.base+2.8),GRASS)
     edging(last.e(last.base),e(base))
     if(!hits(...e(base+.5),.3))hedge(last.e(last.base+.5),e(base+.5),.45+random()*.12,.7)
-    if(!behind&&from>9&&room>=6)strip(tiles,()=>4.4,()=>6,PAVE)
+    if(!behind&&from>6.4&&room>=6)strip(tiles,()=>4.4,()=>6,PAVE)
    }
    last=now
    if(!now.ok)return

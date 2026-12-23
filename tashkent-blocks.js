@@ -13,12 +13,12 @@ const tashkentBlocks={
   // Not built for now.
   [639,-274,'TV tower'],[610,274,'Conservatory'],[616,24,'Olympic Committee'],[648,-344,'Youth Theatre'],[657,-434,'Navoiy monument']
  ],
- // Look of every building, found by a point inside its outline. The last number moves the east wall,
- // where the mapped outline would stand on a driveway.
+ // Look of every building, found by a point inside its outline. The last pair [x,shift] moves the
+ // corners within 3 m of x, where the mapped outline would stand on a driveway.
  navoiy:[
   [-300,-527,'terrace'],[-196,-516,'terrace'],[-96,-506,'terrace'],[5,-497,'terrace'],[122,-486,'terrace'],[226,-477,'terrace'],[328,-467,'terrace'],[430,-457,'terrace'],
   [-550,-652,'brick'],[-360,-624,'ministry'],[-305,-620,'white'],[-228,-650,'theatre'],[-145,-600,'institute'],[-45,-597,'panel'],
-  [2,-590,'shop',-1.5],[20,-600,'canteen'],[160,-578,'college'],[355,-572,'ashlar'],[437,-565,'yellow'],[470,-546,'yellow'],[520,-545,'arcade'],[600,-541,'energy'],[640,-540,'energy']
+  [2,-590,'shop',[10.8,-1.5]],[20,-600,'canteen',[15.5,1.2]],[160,-578,'college'],[355,-572,'ashlar'],[437,-565,'yellow'],[470,-546,'yellow'],[520,-545,'arcade'],[600,-541,'energy'],[640,-540,'energy']
  ]
 }
 
@@ -330,12 +330,12 @@ function buildTashkentBlocks({T,kit,buildings,surface}){
  }
  const skipped=p=>tashkentBlocks.skip.some(([x,z])=>inside(p,x,z))||tashkentData.parks.some(q=>inside(q,...p[0]))
 
- function put(plot,kind,east=0){
+ function put(plot,kind,trim){
   // Outline without its closing point, turned so that outside is on the left hand of [-dz, dx].
   let ring=plot.p.slice(0,-1).map(q=>[q[0],q[1]])
   if(ring.reduce((s,a,i)=>{const b=ring[(i+1)%ring.length];return s+a[0]*b[1]-b[0]*a[1]},0)>0)ring.reverse()
   ring=ring.filter((a,i)=>{const b=ring[(i+1)%ring.length];return hypot(a[0]-b[0],a[1]-b[1])>.35})
-  if(east){const x=max(...ring.map(q=>q[0]))-4;ring=ring.map(q=>q[0]>x?[q[0]+east,q[1]]:q)}
+  if(trim)ring=ring.map(q=>abs(q[0]-trim[0])<3?[q[0]+trim[1],q[1]]:q)
   // Points on a straight wall only cut it into pieces.
   ring=ring.filter((q,i)=>{const a=ring[(i+ring.length-1)%ring.length],b=ring[(i+1)%ring.length],t=atan2(b[1]-q[1],b[0]-q[0])-atan2(q[1]-a[1],q[0]-a[0]);return abs(atan2(sin(t),cos(t)))>.05})
   const part=sheet(ring.reduce((s,q)=>s+q[0],0)/ring.length),{wall}=part
@@ -604,7 +604,7 @@ function buildTashkentBlocks({T,kit,buildings,surface}){
   // Glazed street front, plain render on the other sides.
   function shopFront(h,u0,u1,colour){
    plinth(ring,0x77736c)
-   for(const e of edges(ring))e.front&&e.w>5?panel(e,0,h,'shops',u0,u1):e.w>9?facade(e,0,h,'stucco',{tint:colour},colour):plain(e,0,h,colour)
+   for(const e of edges(ring))e.front&&e.w>5&&reach(e)>nearest-14?panel(e,0,h,'shops',u0,u1):e.w>9?facade(e,0,h,'stucco',{tint:colour},colour):plain(e,0,h,colour)
    band(ring,h-.05,.35,.2,0xe4e2dd);roof(ring,h)
   }
   const height=make[kind]()
@@ -613,11 +613,11 @@ function buildTashkentBlocks({T,kit,buildings,surface}){
  }
 
  const built=[]
- for(const [x,z,kind,east] of tashkentBlocks.navoiy){
+ for(const [x,z,kind,trim] of tashkentBlocks.navoiy){
   const plot=tashkentData.buildings.find(b=>inside(b.p,x,z))
   // A changed outline in fresh map data leaves a gap rather than a broken game.
   if(!plot||skipped(plot.p)){console.warn('Blocks: no outline at',x,z);continue}
-  built.push({at:[x,z],...put(plot,kind,east)})
+  built.push({at:[x,z],...put(plot,kind,trim)})
  }
  for(const part of parts.values())part.finish()
  return built

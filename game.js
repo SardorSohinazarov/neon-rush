@@ -565,9 +565,9 @@ onblur=()=>{
  }
 }
 const held=(a,b)=>Number(keys.has(a)||keys.has(b))
-function blocked(X,Z,r){
+function blocked(X,Z,r,list=buildings){
  return Math.max(Math.abs(X),Math.abs(Z))+r>=limit ||
- buildings.some(b=>!b.overhead&&Math.abs(X-b.x)<(b.w??22)/2+r && Math.abs(Z-b.z)<(b.d??22)/2+r)
+ list.some(b=>!b.overhead&&Math.abs(X-b.x)<(b.w??22)/2+r && Math.abs(Z-b.z)<(b.d??22)/2+r)
 }
 const instruments=interior.screen.getContext('2d')
 let clusterState='',clusterTime=0,mirrorFrame=0,mirrorIndex=0
@@ -727,8 +727,10 @@ function frame(){
  const inspecting=paintMenu.previewing||dragX!==null||Math.abs(orbit)>.01
  zoom=T.MathUtils.damp(zoom,inspecting?1:0,9,dt)
  let d=7.3-(paintMenu.previewing?2.05:2.75)*zoom+.34*rig.surge*(1-zoom)
+ // Only walls within reach of the camera arm are worth testing along it.
+ const walls=buildings.filter(b=>Math.abs(centreX-b.x)<(b.w??22)/2+8&&Math.abs(centreZ-b.z)<(b.d??22)/2+8)
  for(let i=1;i<=d;i+=.25){
-  if(blocked(centreX+i*sx,centreZ+i*cz,.4)){d=i-.25;break}
+  if(blocked(centreX+i*sx,centreZ+i*cz,.4,walls)){d=i-.25;break}
  }
  rig.distance=Math.min(d,T.MathUtils.damp(rig.distance,d,7,dt))
  d=rig.distance
@@ -764,4 +766,26 @@ function frame(){
 }
 // The city and effects keep their authored neon colours.
 scene.traverse(o=>{if(o.material&&(o.material.isMeshBasicMaterial||o.material.isSpriteMaterial||o.material.isLineBasicMaterial))o.material.toneMapped=false})
+// Draw everything once behind the loading screen. Otherwise shaders, textures and
+// geometry are prepared when first seen, which stops the drive for a second or two.
+function warmUp(){
+ const before=[]
+ scene.traverse(o=>{
+  before.push([o,o.visible,o.frustumCulled,o.autoUpdate])
+  o.visible=true;o.frustumCulled=false
+  if(o.isLOD)o.autoUpdate=false
+ })
+ // Mirrors draw into a texture and need their own shader variants.
+ for(const target of [interior.mirrors[0]?.target,null]){
+  if(target===undefined)continue
+  renderer.setRenderTarget(target)
+  renderer.compile(scene,camera)
+  renderer.render(scene,camera)
+ }
+ for(const [o,visible,culled,auto] of before){
+  o.visible=visible;o.frustumCulled=culled
+  if(o.isLOD)o.autoUpdate=auto
+ }
+}
+warmUp()
 frame()
