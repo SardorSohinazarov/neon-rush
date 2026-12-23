@@ -25,10 +25,11 @@ Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](P
 2026-12-24 kuni xaritadan hisoblangan: 140 ga yaqin bino konturi hali bo'sh. Qavs ichida x, z.
 
 **A. Eng kerakli**
-- [ ] Eski teleminora (639, -274): `tashkent-tvtower.js`. Baland belgi, OSM'dagi 13,6 m balandlik ishonchsiz.
-- [ ] Central Plaza turar joy majmuasi (324, -304), 10 800 m²
-- [ ] Uning yonidagi nomsiz katta bino (326, -212), 11 300 m². Avval nima ekanini aniqlash kerak.
-- [ ] Furqat ko'chasi bo'yidagi uchta katta bino (-389, 254), (-370, 73), (-354, -117), har biri 5 900 m² atrofida
+- [x] Eski teleminora: `tashkent-tvtower.js`. Uchi suratlardan 204 m chiqdi.
+- [x] Central Plaza: `tashkent-plaza.js`
+- [x] Park in Mall (nomsiz bino shu ekan), yonidagi Agrobank va Park Inn minoralari: `tashkent-plaza.js`
+- [ ] MB City turar joylari: Furqat bo'yidagi uchta uzun hovlili korpus (-389, 254), (-370, 73), (-354, -117). Neoklassik uslub, 7-8 qavat, pastda do'konlar, orasida ikki ravoqli darvozalar
+- [ ] MB City'ning park tomondagi to'rtta kichik hovlili korpusi va Holiday Inn: OSM'da konturi yo'q, sun'iy yo'ldosh suratidan olinadi
 - [ ] O'zbekiston davlat konservatoriyasi (610, 274), 10 500 m²: `tashkent-conservatory.js`
 
 **B. Kerakli**
