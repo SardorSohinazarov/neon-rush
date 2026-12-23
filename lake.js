@@ -1,7 +1,7 @@
 // OSM shoreline in the active map's metre grid. Level the basin and blend
 // back into the existing terrain outside the bank before building either mesh.
 function buildLake(T,scene,terrain,buildings,day,limit){
- const shore=(day?tashkentData:cityData).water.find(p=>p.length===110)
+ const shore=tashkentData.water.find(p=>p.length===110)
  const level=terrain.elevation(37,55)
  const {data,step,street}=terrain
  for(let i=0;i<data.length;i++)for(let j=0;j<data.length;j++){

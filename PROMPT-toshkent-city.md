@@ -1,6 +1,6 @@
-# Toshkent City Claude: hamma chatlar uchun umumiy qoidalar
+# Toshkent City: hamma chatlar uchun umumiy qoidalar
 
-Neon Rush o'yinida "Toshkent City Claude" xaritasini (`?map=claude`) bir nechta chat birga quryapti. O'yin brauzerda ishlaydi (Three.js r160 + cannon-es, oddiy `<script>` fayllar, `file://` orqali ham ochilishi shart). Eng muhimi: haqiqiy hayotga o'xshashlik va haydash hissi. Foydalanuvchiga o'zbekcha javob ber.
+Neon Rush o'yinining asosiy xaritasi Toshkent City'ni (eski Codex xaritasi o'chirilgan, bu yagona xarita, `?map=claude` havolasi ham ishlayveradi) bir nechta chat birga quryapti. O'yin brauzerda ishlaydi (Three.js r160 + cannon-es, oddiy `<script>` fayllar, `file://` orqali ham ochilishi shart). Eng muhimi: haqiqiy hayotga o'xshashlik va haydash hissi. Foydalanuvchiga o'zbekcha javob ber.
 
 **Faqat o'zingga berilgan ishni qil.** Tugatgach to'xta va qisqa hisobot ber, boshqa chatning ishini boshlama.
 
@@ -15,7 +15,7 @@ Neon Rush o'yinida "Toshkent City Claude" xaritasini (`?map=claude`) bir nechta 
 | 3-chat: oddiy binolar | `tashkent-blocks.js` |
 
 ## Fayllar bilan ishlash
-- Faqat o'z faylingni yoz. Jadvaldagi boshqa fayllarga va Codex fayllariga tegma: `lake.js`, `congress.js`, `hilton.js`, `nest-one.js`, `city.js`, `city-data.js`, `terrain.js`, `garage.js`, `test-physics.cjs`. `tashkent-terrain.js` va `vehicle.js` ga ham tegma.
+- Faqat o'z faylingni yoz. Jadvaldagi boshqa fayllarga va Codex fayllariga tegma: `lake.js`, `congress.js`, `garage.js`, `test-physics.cjs`. `tashkent-terrain.js` va `vehicle.js` ga ham tegma.
 - `tashkent-kit.js` ga faqat yangi imkoniyat qo'shish mumkin, borini o'zgartirma.
 - Umumiy fayllarga (`index.html`, `tashkent.js`, `README.md`) faqat kerakli qatorni qo'sh. Tahrirdan oldin o'sha joyni qayta o'qi. Faylni eski nusxadan butunlay qayta yozma, boshqalar qo'shgan qatorlarni saqla.
 - Yangi funksiya nomlari butun loyihada yagona bo'lsin: fayllar oddiy skript, nomlar to'qnashsa o'yin ochilmaydi. Fayl yuklanayotganda `tashkentData` ni ishlatma, uni faqat funksiya ichida o'qi.

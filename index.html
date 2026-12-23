@@ -113,16 +113,13 @@ body.arriving>:not(canvas):not(#arrival){visibility:hidden!important}
 #arrival button{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:max(24px,env(safe-area-inset-right));background:#100e29cc;color:white;border:1px solid #ffffff77;border-radius:24px;padding:14px 22px;cursor:pointer;font:bold 14px Arial}
 #arrival button:hover{border-color:#65f8ef}
 </style>
-<script src="maps.js?v=relief1"></script>
-<div id="arrival" hidden>
+<script src="maps.js?v=main1"></script>
+<div id="arrival">
  <div role="status"><small>NEON RUSH</small><b>TOSHKENT CITY</b><progress aria-label="Xarita yuklanmoqda"></progress></div>
  <button type="button" hidden>Skip Intro &#187;</button>
 </div>
 <script>
-if(selectMap()===maps.city){
- document.body.classList.add('arriving')
- document.getElementById('arrival').hidden=false
-}
+document.body.classList.add('arriving')
 </script>
 <button id="ignition" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg><span>START ENGINE</span></button>
 <div id="garage">
@@ -148,11 +145,11 @@ if(selectMap()===maps.city){
 </nav>
 <button id="gear" data-quality>⚙ Sifat</button>
 <section id="quality" aria-label="Tasvir sifati" hidden>Tasvir sifati<div></div><p></p></section>
-<header>NEON <b>RUSH</b><small id="mapTitle">01 / ERKIN HAYDASH</small></header>
+<header>NEON <b>RUSH</b><small id="mapTitle">01 / TOSHKENT CITY</small></header>
 <a id="credit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-<footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <span id="rampKeys"><b>T</b> Tramplin　 <b>Y</b> Yonlama　 </span><b>G</b> Sifat　 <b>R</b> Tiklash</footer>
+<footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <b>G</b> Sifat　 <b>R</b> Tiklash</footer>
 <aside><small id="transmission"></small><b id="drift" hidden>DRIFT</b><br><strong id="speed">000</strong> KM/H<div id="bar"></div></aside>
-<script src="three.min.js"></script><script src="cannon.js"></script><script src="profiles.js?v=picker1"></script><script src="powertrain.js?v=cars1"></script><script src="tashkent-terrain.js?v=lake1"></script><script src="tashkent-kit.js?v=cells1"></script><script src="tashkent-nest.js?v=kit1"></script><script src="tashkent-hilton.js?v=kit1"></script><script src="tashkent-towers.js?v=towers1"></script><script src="tashkent-banks.js?v=banks2"></script><script src="tashkent-planetarium.js?v=1"></script><script src="tashkent-mall.js?v=mall1"></script><script src="tashkent-blocks.js?v=1"></script><script src="tashkent-streets.js?v=streets2"></script><script src="tashkent-saroy.js?v=saroy1"></script><script src="tashkent.js?v=blocks1"></script><script src="vehicle.js?v=motion1"></script><script src="performance.js?v=8"></script><script>
+<script src="three.min.js"></script><script src="cannon.js"></script><script src="profiles.js?v=picker1"></script><script src="powertrain.js?v=cars1"></script><script src="tashkent-terrain.js?v=lake1"></script><script src="tashkent-kit.js?v=cells1"></script><script src="tashkent-nest.js?v=kit1"></script><script src="tashkent-hilton.js?v=kit1"></script><script src="tashkent-towers.js?v=towers1"></script><script src="tashkent-banks.js?v=banks2"></script><script src="tashkent-planetarium.js?v=1"></script><script src="tashkent-mall.js?v=mall1"></script><script src="tashkent-blocks.js?v=blocks2"></script><script src="tashkent-streets.js?v=streets2"></script><script src="tashkent-saroy.js?v=saroy1"></script><script src="tashkent.js?v=blocks1"></script><script src="vehicle.js?v=motion1"></script><script src="performance.js?v=8"></script><script>
 {
  const id=new URL(location.href).searchParams.get('car')
  const packs=['g63','malibu'].includes(id)?[id]:['chimera']
@@ -160,4 +157,4 @@ if(selectMap()===maps.city){
  if(selectMap().data)document.write('<script src="tashkent-park.js?v=cells1"><\/script>')
  for(const name of packs)document.write('<script src="'+name+'.data.js?v=dash1"><\/script>')
 }
-</script><script src="interior.js?v=dash1"></script><script src="road-car.js?v=dash1"></script><script src="paint.js?v=zone1"></script><script src="garage.js?v=hills1"></script><script src="city-data.js"></script><script src="terrain.js"></script><script src="city.js?v=start2"></script><script src="nest-one.js?v=2"></script><script src="hilton.js?v=start2"></script><script src="lake.js"></script><script src="congress.js"></script><script src="game.js?v=intro1"></script></html>
+</script><script src="interior.js?v=dash1"></script><script src="road-car.js?v=dash1"></script><script src="paint.js?v=zone1"></script><script src="garage.js?v=hills1"></script><script src="lake.js?v=main1"></script><script src="congress.js"></script><script src="game.js?v=main1"></script></html>

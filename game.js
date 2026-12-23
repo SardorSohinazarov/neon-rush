@@ -28,18 +28,10 @@ scene.background=new T.CanvasTexture(sky)
 scene.background.mapping=T.EquirectangularReflectionMapping
 scene.background.colorSpace=T.SRGBColorSpace
 {
- // Reflections also need a skyline, which the fixed probe cannot see.
  const probe=document.createElement('canvas')
  probe.width=1024;probe.height=512
  const p=probe.getContext('2d')
  p.drawImage(sky,0,0,1024,512)
- if(place.skyline)for(let i=0;i<46;i++){
-  const h=18+(i*37%53),X=i*22.3
-  if(Math.abs(X-256)<40)continue
-  p.fillStyle='#241d41';p.fillRect(X,266-h,17,h)
-  p.fillStyle=i%2?'#e76eac':'#8fd8ff'
-  for(let y=266-h+5;y<262;y+=9)p.fillRect(X,y,17,1.5)
- }
  const map=new T.CanvasTexture(probe)
  map.mapping=T.EquirectangularReflectionMapping
  map.colorSpace=T.SRGBColorSpace
@@ -119,18 +111,12 @@ function block(x,y,z,w,h,d,color){
  const matrix=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
  parts.push([matrix,new T.Color(color)])
 }
-// Same northbound lane on Yangi Toshkent in the two local projections.
-Object.assign(garage,place.flat?{x:260.4,z:122,spawnZ:122}:{x:263,z:100,spawnZ:100})
-const terrain=place.flat?createTashkentTerrain(limit):createTerrain(limit),elevation=terrain.elevation
-const updateLake=buildLake(T,scene,terrain,buildings,place.flat,limit)
-const {updateCityMap,curbHeight}=place.flat?buildTashkent({T,scene,block,buildings,renderer,terrain}):buildCity(T,scene,limit,terrain)
-if(!place.flat)buildNestOne(T,scene,buildings,elevation,false)
-buildCongressHall(T,scene,buildings,elevation,place.flat)
-if(!place.flat)buildHilton(T,scene,buildings,elevation,false)
-if(!place.flat)for(const s of [-1,1])for(let a=-limit+1;a<limit;a+=2){
- block(limit*s,elevation(limit*s,a)+.55,a,.5,1.3,2,0xff4578)
- block(a,elevation(a,limit*s)+.55,limit*s,2,1.3,.5,0xff4578)
-}
+// The northbound lane of Yangi Toshkent.
+Object.assign(garage,{x:260.4,z:122,spawnZ:122})
+const terrain=createTashkentTerrain(limit),elevation=terrain.elevation
+const updateLake=buildLake(T,scene,terrain,buildings,true,limit)
+const {updateCityMap,curbHeight}=buildTashkent({T,scene,block,buildings,renderer,terrain})
+buildCongressHall(T,scene,buildings,elevation,true)
 const city=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),parts.length)
 parts.forEach(([m,c],i)=>{city.setMatrixAt(i,m);city.setColorAt(i,c)})
 scene.add(city)
@@ -411,7 +397,7 @@ function seat(){
  for(const glass of interior.side)glass.visible=inside
 }
 seat()
-const previewAngle=place===maps.city?3*Math.PI/4:2.47
+const previewAngle=2.47
 const arrival=document.getElementById('arrival')
 let introActive=!arrival.hidden,introReady=false,introTime=0
 let finishIntro
@@ -529,8 +515,6 @@ function press(e){
  }
  if(['KeyW','ArrowUp'].includes(e.code))document.body.classList.add('driving')
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
- if(!place.flat&&e.code==='KeyT'&&!e.repeat)reset(261,100)
- if(!place.flat&&e.code==='KeyY'&&!e.repeat)reset(504,100)
  keys.add(e.code)
 }
 function release(code){
