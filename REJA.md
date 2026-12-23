@@ -21,29 +21,45 @@ Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](P
 - [ ] Mashinalar, odamlar va tungi yoritish
 
 ## Navbatda
-### 1. Sharqiy tomondagi mashhur binolar
-Har biri o'z faylida, suratlar bilan solishtirib quriladi.
-- [ ] Eski teleminora (639, -274): `tashkent-tvtower.js`. OSM'dagi 13,6 m balandlik ishonchsiz.
-- [ ] O'zbekiston davlat konservatoriyasi (610, 274): `tashkent-conservatory.js`
+### 1. Chizilmagan joylar, muhimligi bo'yicha
+2026-12-24 kuni xaritadan hisoblangan: 140 ga yaqin bino konturi hali bo'sh. Qavs ichida x, z.
+
+**A. Eng kerakli**
+- [ ] Eski teleminora (639, -274): `tashkent-tvtower.js`. Baland belgi, OSM'dagi 13,6 m balandlik ishonchsiz.
+- [ ] Central Plaza turar joy majmuasi (324, -304), 10 800 m²
+- [ ] Uning yonidagi nomsiz katta bino (326, -212), 11 300 m². Avval nima ekanini aniqlash kerak.
+- [ ] Furqat ko'chasi bo'yidagi uchta katta bino (-389, 254), (-370, 73), (-354, -117), har biri 5 900 m² atrofida
+- [ ] O'zbekiston davlat konservatoriyasi (610, 274), 10 500 m²: `tashkent-conservatory.js`
+
+**B. Kerakli**
 - [ ] Milliy olimpiya qo'mitasi (616, 24): `tashkent-olympic.js`
 - [ ] Yoshlar teatri (648, -344): `tashkent-youth-theatre.js`
+- [ ] Milliy teleradiokompaniya (590, 486), 9 200 m²
 - [ ] Alisher Navoiy haykali (657, -434): `tashkent-navoi.js`. Joyini OSM'dan tekshirish kerak.
+- [ ] Zargar ko'chasi bo'yidagi 10 ta bino
+- [ ] Ichki ko'chalarni bezash: daraxt, belgi, to'xtash joylari
 
-### 2. Ichki ko'chalar
-- [ ] To'rt katta ko'cha tugagach, ular orasidagi kichik ko'chalarni bezash: daraxt, belgi, to'xtash joylari
-- [ ] Ichki kvartallardagi oddiy binolar
+**C. Keyinroq**
+- [ ] Navoiy ortidagi ichki kvartal binolari (z -330 dan -370 gacha)
+- [ ] Nest One ofisi (393, 458), Uzbekfilm (638, -238), Iqtisodiyot universiteti (114, 654)
+- [ ] Abay, Afrosiyob, Uqchi va G'ofurov ko'chalaridagi oddiy binolar
 
-### 3. Haydash hissi
+**D. Ahamiyatsiz, oddiy quti shakli ham yetadi**
+- [ ] Furqatning g'arbidagi Qoratosh va Yalonkor mahallalari
+- [ ] Xarita chetidagi binolar: Turon bank, Uztelecom, poliklinika, BTS Express
+- [ ] Hovlilardagi mayda uylar
+
+### 2. Haydash hissi
 - [ ] Shahar ovozi: boshqa mashinalar, favvora, tunnel ichidagi aks-sado
 - [ ] Yo'l notekisliklari: choklar, lyuklar, yamoqlar; ruldagi va kuzovdagi titrash
 - [ ] Salondan ko'rinish: ko'zgular, oynadagi aks, kamera harakati
 
-### 4. Tezlik
+### 3. Tezlik
 - [ ] Ko'cha daraxtlarini uzoqda soddalashtirish: bitta chinor hozir uzoqda ham 812 uchburchak
 - [ ] Hamma ish qo'shilgach tezlikni qayta o'lchash. Maqsad: Intel Iris Xe, 1280x720 da 60 fps (kadr 16,7 ms dan oshmasin)
 - [ ] Telefonda tekshirish
 
-### 5. Yakuniy yig'ish
+### 4. Yakuniy yig'ish
 - [ ] Binolar bir-biriga va yo'llarga tushib qolmaganini, to'qnashuvlarni butun xarita bo'yicha tekshirish
 - [ ] Eskirgan matn va kodni tozalash, README'ni yangilash
 - [ ] `tashkent-map` branchini `main` ga qo'shish

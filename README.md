@@ -12,7 +12,6 @@ Telefonda saytni ochib, telefonni yoniga burang. Chapdagi strelkalar rulni boshq
 | C | Salon yoki tashqi kamera |
 | M | Avtomatik yoki qo‘lda uzatma |
 | Q / E | Uzatmani pasaytirish yoki oshirish |
-| T / Y | Tramplinga to‘g‘ri yoki yonlama chiqish |
 | G | Tasvir sifati: Avto, 360p, 480p, 720p, 1080p |
 | R | Tiklash |
 
@@ -30,6 +29,38 @@ Rebuild the offline asset with Node and sharp installed using `node pack-agera.c
 O‘yinning asosiy xaritasi, o‘yin ochilganda o‘zi yuklanadi. Yo‘llar 1:1 masshtabda. Yer balandligi NASA SRTM (30 m) ma’lumotidan, binolar shovqini tozalangan; aniqligi bir necha metr. Furqat ko‘chasi Navoiy va Islom Karimov ko‘chalari ostidan o‘tadi, bu yer osti yo‘llarining chuqurligi (6,6 m) taxminiy. Nest One 266,5 m (shpil uchigacha), konturi OpenStreetMap’dan, tom pog‘onalari va fasadi suratlar bo‘yicha taxminiy. Kodi `tashkent.js`, `tashkent-terrain.js`, `tashkent-kit.js` (binolar uchun umumiy qismlar), `tashkent-nest.js`, `tashkent-hilton.js`, `tashkent-towers.js` (Bomi va SQB), `tashkent-banks.js` (Asaka va Aloqabank), `tashkent-mall.js` (Tashkent City Mall, Summit, Fairmont va Residence; konturlari OpenStreetMap’dan, qavat va fasadlari suratlardan), `tashkent-saroy.js` (Xalqlar do‘stligi saroyi, maydoni va shu nomdagi metro binosi; saroy xarita chegarasidan tashqarida, haqiqiy joyida turadi), `tashkent-opera.js` (opera teatri, favvorasi va oldidagi gulzor; shakli suratlar va bosh rejadan), `tashkent-planetarium.js` (planetariy), `tashkent-blocks.js` (ko‘cha bo‘yidagi oddiy binolarning birinchi qatori, hozircha faqat Navoiy; konturlari OpenStreetMap’dan, qavat va fasadlari ko‘cha suratlaridan), `tashkent-park.js` (park: daraxtlar, chiroqlar, ko‘priklar, pavilyonlar) va `maps.js` ichida, ma’lumotni yangilash: `node build-tashkent.cjs` (internet kerak). Ko‘cha bezagi (daraxtlar, svetoforlar, belgilar, bekatlar) `tashkent-streets.js` da, hozircha faqat Navoiy ko‘chasi: svetofor va bekatlar joyi OpenStreetMap’dan, ko‘rinishi suratlardan.
 
 Xarita ma’lumoti © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
+
+### Navbatdagi ishlar
+
+Xaritada hali chizilmagan joylar, muhimligi bo‘yicha. To‘liq reja va koordinatalar: [REJA.md](REJA.md).
+
+**A. Eng kerakli**
+1. Eski teleminora
+2. Central Plaza turar joy majmuasi
+3. Uning yonidagi nomsiz katta bino
+4. Furqat ko‘chasidagi uchta katta bino
+5. O‘zbekiston davlat konservatoriyasi
+
+**B. Kerakli**
+
+6. Milliy olimpiya qo‘mitasi
+7. Yoshlar teatri
+8. Milliy teleradiokompaniya
+9. Alisher Navoiy haykali
+10. Zargar ko‘chasidagi 10 ta bino
+11. Ichki ko‘chalardagi daraxt, belgi va to‘xtash joylari
+
+**C. Keyinroq**
+
+12. Navoiy ko‘chasi ortidagi ichki binolar
+13. Nest One ofisi, Uzbekfilm, Iqtisodiyot universiteti
+14. Abay, Afrosiyob, Uqchi va G‘ofurov ko‘chalaridagi oddiy binolar
+
+**D. Ahamiyatsiz** (oddiy quti shakli ham yetadi)
+
+15. Furqatning g‘arbidagi mahallalar
+16. Xarita chetidagi bank, poliklinika va idoralar
+17. Hovlilardagi mayda uylar
 
 ## Mashina fizikasi
 
