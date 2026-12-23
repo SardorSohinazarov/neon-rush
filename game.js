@@ -1,4 +1,5 @@
-const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,650)
+const T=THREE, scene=new T.Scene(), place=selectMap()
+const camera=new T.PerspectiveCamera(62,innerWidth/innerHeight,.1,place.far)
 const touchDevice=matchMedia('(any-pointer:coarse)').matches
 const renderer=new T.WebGLRenderer({antialias:!touchDevice,powerPreference:'high-performance'})
 document.body.append(renderer.domElement)
@@ -11,18 +12,18 @@ function resize(){
 }
 onresize=resize
 resize()
-scene.fog=new T.FogExp2(0xa55d9a,.007)
+scene.fog=new T.FogExp2(place.fog,place.haze)
 // World-fixed panorama. Its sun matches the light that enters the cabin.
 const sky=document.createElement('canvas')
 sky.width=2048;sky.height=1024
 const ctx=sky.getContext('2d'), grad=ctx.createLinearGradient(0,60,0,540)
-;[[0,'#0e1038'],[.35,'#3b2a80'],[.62,'#96408f'],[.8,'#dc5f8d'],[.92,'#ff976c'],[1,'#ffc781']].forEach(([i,c])=>grad.addColorStop(i,c))
+place.sky.forEach(([i,c])=>grad.addColorStop(i,c))
 ctx.fillStyle=grad;ctx.fillRect(0,0,2048,1024)
 const glow=ctx.createRadialGradient(512,450,30,512,450,330)
 glow.addColorStop(0,'rgba(255,226,150,.85)');glow.addColorStop(.3,'rgba(255,160,120,.35)');glow.addColorStop(1,'rgba(255,120,150,0)')
 ctx.fillStyle=glow;ctx.fillRect(0,0,2048,540)
 ctx.fillStyle='#fff3b8';ctx.beginPath();ctx.arc(512,450,38,0,Math.PI*2);ctx.fill()
-ctx.fillStyle='#2b2740';ctx.fillRect(0,536,2048,488)
+ctx.fillStyle=place.below;ctx.fillRect(0,536,2048,488)
 scene.background=new T.CanvasTexture(sky)
 scene.background.mapping=T.EquirectangularReflectionMapping
 scene.background.colorSpace=T.SRGBColorSpace
@@ -32,7 +33,7 @@ scene.background.colorSpace=T.SRGBColorSpace
  probe.width=1024;probe.height=512
  const p=probe.getContext('2d')
  p.drawImage(sky,0,0,1024,512)
- for(let i=0;i<46;i++){
+ if(place.skyline)for(let i=0;i<46;i++){
   const h=18+(i*37%53),X=i*22.3
   if(Math.abs(X-256)<40)continue
   p.fillStyle='#241d41';p.fillRect(X,266-h,17,h)
@@ -50,8 +51,8 @@ renderer.toneMapping=T.ACESFilmicToneMapping
 renderer.toneMappingExposure=1.05
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
-scene.add(new T.HemisphereLight(0xf0e6ff,0x9d94ac,3.2))
-const light=new T.DirectionalLight(0xffc793,3.4)
+scene.add(new T.HemisphereLight(...place.ambient))
+const light=new T.DirectionalLight(...place.sun)
 const sunward=new T.Vector3(-.28,.5,-.82).normalize()
 light.castShadow=true
 light.shadow.mapSize.setScalar(touchDevice?512:1024)
@@ -113,49 +114,22 @@ function tyreAngle(x,z){
  return z<0?Math.atan2(profile.wheelbase*Math.sin(angle),profile.wheelbase*Math.cos(angle)+x*Math.sin(angle)):0
 }
 // City blocks, in metres
-const parts=[], buildings=[], limit=332
+const parts=[], buildings=[], limit=place.limit
 function block(x,y,z,w,h,d,color){
  const matrix=new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z)
  parts.push([matrix,new T.Color(color)])
 }
-block(0,-.1,0,680,.2,680,0x302c46)
-let seed=42
-function random(){seed=seed*16807%2147483647;return seed/2147483647}
-for(let i=-4;i<4;i++)for(let j=-4;j<4;j++){
- const x=i*80+40,z=j*80+40
- block(x,.025,z,56,.05,56,0x514665)
- for(const s of [-1,1]){
-  block(x+s*28,.06,z,.16,.04,56,0x55fafa)
-  block(x,.06,z+s*28,56,.04,.16,0xff4190)
-  for(const t of [-1,1]){
-   const X=x+s*14,Z=z+t*14,h=8+Math.floor(random()**2*46)
-   const isGarage=X===garage.x&&Z===garage.z
-   if(isGarage)buildGarage(T,scene,block,buildings,h)
-   else{
-    block(X,h/2,Z,22,h,22,0x241d41)
-    buildings.push({x:X,z:Z,h})
-   }
-   const tint=random()<.5?0xe76eac:0x718bce
-   for(let k=isGarage?6:3;k<h;k+=3)block(X,k,Z,22.1,.23,22.1,tint)
-   if(!isGarage)block(X,2,Z,22.15,.65,22.15,0xffc894)
-   block(x+s*27,3,z+t*24,.2,6,.2,0x17152e)
-   block(x+s*27,6,z+t*24,1.8,.18,1.8,0xffefbf)
-  }
- }
-}
-for(let a=-320;a<=320;a+=80){
- for(let b=-308;b<320;b+=8){
-  if(Math.abs(b%80)<11 || Math.abs(b%80)>69)continue
-  for(const offset of [-6,0,6]){
-   const c=offset?0xece0df:0xffba54
-   block(a+offset,.012,b,.16,.02,4,c)
-   block(b,.012,a+offset,4,.02,.16,c)
-  }
- }
-}
-for(const s of [-1,1]){
- block(limit*s,.6,0,.5,1.2,665,0xff4578)
- block(0,.6,limit*s,665,1.2,.5,0xff4578)
+// Same northbound lane on Yangi Toshkent in the two local projections.
+Object.assign(garage,place.flat?{x:260.4,z:122,spawnZ:122}:{x:263,z:100,spawnZ:100})
+const terrain=place.flat?createTashkentTerrain(limit):createTerrain(limit),elevation=terrain.elevation
+const updateLake=buildLake(T,scene,terrain,buildings,place.flat,limit)
+const {updateCityMap,curbHeight}=place.flat?buildTashkent({T,scene,block,buildings,renderer,terrain}):buildCity(T,scene,limit,terrain)
+if(!place.flat)buildNestOne(T,scene,buildings,elevation,false)
+buildCongressHall(T,scene,buildings,elevation,place.flat)
+if(!place.flat)buildHilton(T,scene,buildings,elevation,false)
+if(!place.flat)for(const s of [-1,1])for(let a=-limit+1;a<limit;a+=2){
+ block(limit*s,elevation(limit*s,a)+.55,a,.5,1.3,2,0xff4578)
+ block(a,elevation(a,limit*s)+.55,limit*s,2,1.3,.5,0xff4578)
 }
 const city=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),parts.length)
 parts.forEach(([m,c],i)=>{city.setMatrixAt(i,m);city.setColorAt(i,c)})
@@ -262,14 +236,14 @@ function effects(dt){
  if(!drifting){last.fill(null);smokeTime=0;return}
  smokeTime-=dt
  for(let i=0;i<2;i++){
-  if(!wheels[1+i*2].grounded||vehicle.chassis.position.y>1){last[i]=null;continue}
+  if(!wheels[1+i*2].grounded||vehicle.chassis.position.y>elevation(x,z)+1){last[i]=null;continue}
   const offset=i? .95:-.95
   const X=x+offset*Math.cos(yaw)+profile.wheelbase/2*Math.sin(yaw)
   const Z=z-offset*Math.sin(yaw)+profile.wheelbase/2*Math.cos(yaw)
   const prev=last[i]
   if(prev){
    const dx=X-prev.X,dz=Z-prev.Z,len=Math.hypot(dx,dz)
-   segment.position.set(X-dx/2,.065,Z-dz/2)
+   segment.position.set(X-dx/2,elevation(X-dx/2,Z-dz/2)+.065,Z-dz/2)
    segment.rotation.y=Math.atan2(dx,dz)
    segment.scale.set(.31,.008,len+.04)
    segment.updateMatrix()
@@ -282,7 +256,7 @@ function effects(dt){
   if(smokeTime<=0){
    const p=puffs[puffIndex++%puffs.length]
    p.visible=true
-   p.position.set(X,.25,Z)
+   p.position.set(X,elevation(X,Z)+.25,Z)
    p.scale.setScalar(.72)
    p.material.rotation=Math.random()*6.28
    p.material.opacity=.3+.4*strength
@@ -336,7 +310,7 @@ function collisionEffects(dt){
   for(let i=0;i<Math.round(48*k)&&sparks.length<96;i++){
    const along=(Math.random()-.5)*(5+20*k)
    const out=1+Math.random()*9*k
-   sparks.push({x:X,y:Math.max(.15,hit.Y),z:Z,vx:nx*out+nz*along,vz:nz*out-nx*along,
+   sparks.push({x:X,y:Math.max(elevation(X,Z)+.15,hit.Y),z:Z,vx:nx*out+nz*along,vz:nz*out-nx*along,
     vy:1+Math.random()*5*k,life:.14+Math.random()*.42*k})
   }
  }
@@ -346,7 +320,7 @@ function collisionEffects(dt){
   p.life-=dt
   p.vy-=16*dt
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt
-  if(p.y<.06||p.life<=0){sparks.splice(i,1);continue}
+  if(p.y<elevation(p.x,p.z)+.06||p.life<=0){sparks.splice(i,1);continue}
  }
  sparks.forEach((p,i)=>{
   const tail=Math.min(.026,p.life)
@@ -356,25 +330,38 @@ function collisionEffects(dt){
  ends.needsUpdate=true
  streaks.setDrawRange(0,sparks.length*2)
 }
-const vehicle=makeVehicle(profile)
+const vehicle=makeVehicle(profile,curbHeight,terrain)
+terrain.follow?.(vehicle.chassis)
+const physicsStep=1/120
+const currentRotation=new T.Quaternion(),bodyOffset=new T.Vector3(),renderCentre=new T.Vector3()
 let accumulator=0
+function renderPose(alpha){
+ const {chassis,height,offset}=vehicle
+ currentRotation.copy(chassis.quaternion)
+ car.quaternion.copy(chassis.previousQuaternion).slerp(currentRotation,alpha)
+ renderCentre.lerpVectors(chassis.previousPosition,chassis.position,alpha)
+ const base=renderCentre.y-height
+ renderCentre.add(bodyOffset.set(0,0,-offset).applyQuaternion(car.quaternion))
+ car.position.copy(renderCentre).add(bodyOffset.set(0,-height,0).applyQuaternion(car.quaternion))
+ return base
+}
 const rig={snap:true,angle:0,bank:0,surge:0,look:0,vx:0,vz:0,distance:7.3}
-function reset(startX=garage.x,startZ=garage.spawnZ){
+function reset(startX=garage.x,startZ=garage.spawnZ,startYaw=0){
  rig.snap=true
  accumulator=0
  engine.reset()
  for(const {pivot,wheel} of wheels)pivot.rotation.y=wheel.rotation.x=0
- vehicle.resetBody(startX,startZ)
+ x=startX;z=startZ;yaw=heading=startYaw;v=lateral=steer=spin=slip=0
+ drifting=false
+ vehicle.resetBody(startX,startZ,startYaw)
  reshape(null)
  hit=null
  shake=cooldown=sparks.length=0
- lateral=impact=0
+ impact=0
 
  last.fill(null)
  marks.count=markIndex=0
  for(const p of puffs)p.visible=false
- x=startX;z=startZ;v=yaw=heading=steer=spin=slip=0
- drifting=false
 }
 reset()
 let parked=true,inside=false
@@ -424,7 +411,53 @@ function seat(){
  for(const glass of interior.side)glass.visible=inside
 }
 seat()
-const previewAngle=2.47
+const previewAngle=place===maps.city?3*Math.PI/4:2.47
+const arrival=document.getElementById('arrival')
+let introActive=!arrival.hidden,introReady=false,introTime=0
+let finishIntro
+if(introActive){
+ const skip=arrival.querySelector('button')
+ function skipKey(e){
+  if(e.code!=='Space'||!introReady)return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  finishIntro()
+ }
+ finishIntro=()=>{
+  introActive=false
+  arrival.hidden=true
+  document.body.classList.remove('arriving')
+  window.removeEventListener('keydown',skipKey,true)
+ }
+ skip.onclick=finishIntro
+ window.addEventListener('keydown',skipKey,true)
+ window.addEventListener('load',()=>{
+  requestAnimationFrame(()=>{
+   clock.getDelta()
+   introReady=true
+   arrival.classList.add('fly')
+   skip.hidden=false
+  })
+ },{once:true})
+}
+function flyIn(elapsed,px,py,pz,distance,height,target,left){
+ if(introReady)introTime+=elapsed
+ if(introTime>=4.5){
+  finishIntro()
+  return
+ }
+ const {smoothstep,lerp}=T.MathUtils
+ const pan=smoothstep(introTime,0,1.8)
+ const dive=smoothstep(introTime,1,3.35)
+ const turn=smoothstep(introTime,2.8,4.5)
+ const angle=lerp(4.1-.8*pan,previewAngle,turn)
+ const radius=lerp(distance+4,175-45*pan,(1-dive)**2)-4*turn
+ const altitude=lerp(2.6,185-42*pan,(1-dive)**2)+(height-2.6)*turn
+ camera.fov=lerp(64,48,dive)
+ camera.setViewOffset(innerWidth,innerHeight,-left*turn/2,0,innerWidth,innerHeight)
+ camera.position.set(px+radius*Math.sin(angle),py+altitude,pz+radius*Math.cos(angle))
+ camera.lookAt(px-110*(1-dive),py+target,pz-30*(1-dive))
+}
 let garageCameraProgress=0
 const garageControls=document.getElementById('garage')
 function inGarage(x,z){
@@ -441,6 +474,7 @@ const paintMenu=setupPaint(T,car,profile,{
   return ()=>{camera.clearViewOffset();inside=wasInside;seat();rig.snap=true}
  }
 })
+mapMenu(place,()=>inGarage(x,z))
 renderer.domElement.onpointerdown=e=>{
  if(parked||e.button!==0)return
  renderer.domElement.setPointerCapture(e.pointerId)
@@ -467,8 +501,12 @@ onkeydown=e=>{
 }
 function press(e){
  if(parked){
-  if(e.code==="Escape")paintMenu.close()
+  if(e.code==="Escape"){paintMenu.close();closeMaps()}
   if(e.code==="KeyG"&&!e.repeat)toggleQuality()
+  return
+ }
+ if(e.code==='KeyR'){
+  if(!e.repeat)reshape(null)
   return
  }
  paintMenu.close()
@@ -490,11 +528,10 @@ function press(e){
   startSound()
  }
  if(['KeyW','ArrowUp'].includes(e.code))document.body.classList.add('driving')
- if(e.code==='KeyR')document.body.classList.remove('driving')
  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
- if(e.code==='KeyT'&&!e.repeat)reset(8,42)
- if(e.code==='KeyY'&&!e.repeat)reset(6,42)
- keys.add(e.code);if(e.code==='KeyR')reset()
+ if(!place.flat&&e.code==='KeyT'&&!e.repeat)reset(261,100)
+ if(!place.flat&&e.code==='KeyY'&&!e.repeat)reset(504,100)
+ keys.add(e.code)
 }
 function release(code){
  if(!keyboard.has(code)&&![...fingers.values()].includes(code))keys.delete(code)
@@ -529,6 +566,7 @@ fullButton.onclick=async()=>{
  try{await screen.orientation.lock('landscape')}catch{}
 }
 document.addEventListener('visibilitychange',()=>{
+ clock.getDelta()
  if(document.hidden)window.onblur()
 })
 onblur=()=>{
@@ -596,7 +634,7 @@ function cockpit(speed,dt){
  renderer.shadowMap.autoUpdate=true
  interior.cabin.visible=true
 }
-function followCamera(dt,speed){
+function followCamera(dt,speed,simulated){
  const {damp,clamp,smoothstep}=T.MathUtils
  const {velocity}=vehicle.chassis
  const snap=rig.snap
@@ -607,12 +645,12 @@ function followCamera(dt,speed){
   rig.snap=false
  }
  // Project measured world acceleration onto the car, including during slides.
- if(dt>0){
-  const ax=(velocity.x-rig.vx)/dt,az=(velocity.z-rig.vz)/dt
+ if(simulated>0){
+  const ax=(velocity.x-rig.vx)/simulated,az=(velocity.z-rig.vz)/simulated
   const side=ax*Math.cos(yaw)-az*Math.sin(yaw)
   const forward=-ax*Math.sin(yaw)-az*Math.cos(yaw)
-  rig.bank=damp(rig.bank,clamp(side/10,-1,1),7,dt)
-  rig.surge=damp(rig.surge,clamp(forward/10,-1,1),6,dt)
+  rig.bank=damp(rig.bank,clamp(side/10,-1,1),7,simulated)
+  rig.surge=damp(rig.surge,clamp(forward/10,-1,1),6,simulated)
  }
  rig.vx=velocity.x;rig.vz=velocity.z
  const fast=smoothstep(speed,2,50)
@@ -628,17 +666,20 @@ function followCamera(dt,speed){
  return rig.angle+orbit+(paintMenu.previewing?previewAngle:0)
 }
 function frame(){
- const elapsed=clock.getDelta(),dt=Math.min(elapsed,.05)
+ updateLake(audio,engineRunning&&!muted,x,z)
+ updateCityMap(x,z,yaw,parked)
+ const elapsed=clock.getDelta(),dt=Math.min(elapsed,.1)
  quality.tick(elapsed)
  if(engineRunning){
   interior.cabinLight.intensity=.22+1.05*Math.min(1,(performance.now()-ignitionTime)/420)
   if(!inside)updateDashboard(Math.hypot(v,lateral),dt)
  }
  if(parked||paintMenu.previewing){
-  // Show the active vehicle at the garage without moving its physics body.
+  // Show the active vehicle at the start without moving its physics body.
   const px=paintMenu.previewing?garage.x:x,pz=paintMenu.previewing?garage.spawnZ:z
   const facing=paintMenu.previewing?0:yaw
-  car.position.set(px,0,pz)
+  const floorY=elevation(px,pz)
+  car.position.set(px,floorY,pz)
   car.rotation.set(0,facing,0)
   light.position.copy(car.position).addScaledVector(sunward,6)
   light.target.position.copy(car.position)
@@ -646,7 +687,7 @@ function frame(){
   const menu=document.getElementById(paintMenu.choosing?'picker':paintMenu.previewing?'palette':'choice').getBoundingClientRect()
   const left=portrait||paintMenu.previewing&&!paintMenu.choosing?0:menu.right
   const bottom=paintMenu.choosing? (portrait?innerHeight-menu.top:0) : (paintMenu.previewing?innerHeight-menu.top:0)
-  shadow.position.y=inGarage(px,pz) ? .067 : .016
+  shadow.position.y=.016
   const h=profile.dimensions[1]*.49
   const distance=profile.dimensions[2]/2+Math.max(2.75,innerHeight*5.65/(innerWidth-left),innerHeight*2.5/(innerHeight-bottom))
   // Reverse along the same arc if Stop is pressed before the move finishes.
@@ -658,17 +699,18 @@ function frame(){
   const cameraY=T.MathUtils.lerp(h+1,3.8+eye[1]-1.098,blend)
   camera.fov=T.MathUtils.lerp(48,62,blend)
   camera.setViewOffset(innerWidth,innerHeight,-left/2*(1-blend),bottom/2*(1-blend),innerWidth,innerHeight)
-  camera.position.set(px+radius*Math.sin(angle),cameraY,pz+radius*Math.cos(angle))
-  camera.lookAt(px-7.3*Math.sin(facing)*blend**3,T.MathUtils.lerp(h,.65,blend),pz-7.3*Math.cos(facing)*blend**3)
+  camera.position.set(px+radius*Math.sin(angle),cameraY+floorY,pz+radius*Math.cos(angle))
+  camera.lookAt(px-7.3*Math.sin(facing)*blend**3,floorY+T.MathUtils.lerp(h,.65,blend),pz-7.3*Math.cos(facing)*blend**3)
+  if(introActive)flyIn(elapsed,px,floorY,pz,distance,h+1,h,left)
   renderer.render(scene,camera)
   requestAnimationFrame(frame)
   return
  }
  accumulator+=dt
- while(accumulator>=1/120){
-  vehicle.step(1/120)
-  accumulator-=1/120
- }
+ const steps=Math.floor(accumulator/physicsStep)
+ const simulated=steps*physicsStep
+ for(let i=0;i<steps;i++)vehicle.step(physicsStep)
+ accumulator-=simulated
  collisionEffects(dt)
  effects(dt)
  driftLabel.hidden=!drifting
@@ -677,18 +719,16 @@ function frame(){
  model.brake(engine.braking||keys.has('Space'))
  ignition.disabled=vehicle.chassis.velocity.length()>.25
  const speed=Math.hypot(v,lateral)
- const view=followCamera(dt,speed)
+ const view=followCamera(dt,speed,simulated)
  const sx=Math.sin(view),cz=Math.cos(view)
- const {chassis,height}=vehicle
- const base=chassis.position.y-height
- car.quaternion.copy(chassis.quaternion)
- car.position.copy(chassis.position).add(new T.Vector3(0,-height,-vehicle.offset).applyQuaternion(car.quaternion))
+ const base=renderPose(accumulator/physicsStep)
+ const {x:centreX,z:centreZ}=renderCentre
  light.position.copy(car.position).addScaledVector(sunward,6)
  light.target.position.copy(car.position)
  const atGarage=inGarage(x,z)
  if(garageControls.hidden===atGarage)garageControls.hidden=!atGarage
- shadow.position.y=atGarage ? .067 : .016
- shadow.visible=Math.abs(base)<.08 && car.quaternion.x**2+car.quaternion.z**2<.02
+ shadow.position.y=.016
+ shadow.visible=Math.abs(base-elevation(centreX,centreZ))<.08 && car.quaternion.x**2+car.quaternion.z**2<.02
  if(inside){
   // The head lags the body, looks into the bend and picks up engine and road buzz.
   const t=performance.now()/1000,buzz=.00022+.0009*engine.throttle*engine.rpm/engine.redline+.0011*Math.min(1,speed/70)
@@ -704,13 +744,13 @@ function frame(){
  zoom=T.MathUtils.damp(zoom,inspecting?1:0,9,dt)
  let d=7.3-(paintMenu.previewing?2.05:2.75)*zoom+.34*rig.surge*(1-zoom)
  for(let i=1;i<=d;i+=.25){
-  if(blocked(x+i*sx,z+i*cz,.4)){d=i-.25;break}
+  if(blocked(centreX+i*sx,centreZ+i*cz,.4)){d=i-.25;break}
  }
  rig.distance=Math.min(d,T.MathUtils.damp(rig.distance,d,7,dt))
  d=rig.distance
- camera.position.set(x+d*sx,(3.8-2.31*zoom+(eye[1]-1.098))+base,z+d*cz)
+ camera.position.set(centreX+d*sx,(3.8-2.31*zoom+(eye[1]-1.098))+base,centreZ+d*cz)
  const look=d*(1-zoom)
- camera.lookAt(x-look*sx,(paintMenu.previewing ? .25 : .65)+base,z-look*cz)
+ camera.lookAt(centreX-look*sx,(paintMenu.previewing ? .25 : .65)+base,centreZ-look*cz)
  camera.rotateZ(-.027*rig.bank*(1-zoom))
  }
  // The start camera follows the live car, even if the driver accelerates immediately.
@@ -723,8 +763,8 @@ function frame(){
   const angle=view+previewAngle*(1-t),radius=T.MathUtils.lerp(start,rig.distance,t)
   camera.fov=T.MathUtils.lerp(48,camera.fov,t)
   camera.setViewOffset(innerWidth,innerHeight,-left/2*(1-t),0,innerWidth,innerHeight)
-  camera.position.set(x+radius*Math.sin(angle),T.MathUtils.lerp(h+1,camera.position.y,t),z+radius*Math.cos(angle))
-  camera.lookAt(x-sx*rig.distance*t**3,T.MathUtils.lerp(h,.65, t)+base,z-cz*rig.distance*t**3)
+  camera.position.set(centreX+radius*Math.sin(angle),T.MathUtils.lerp(h+1+base,camera.position.y,t),centreZ+radius*Math.cos(angle))
+  camera.lookAt(centreX-sx*rig.distance*t**3,T.MathUtils.lerp(h,.65, t)+base,centreZ-cz*rig.distance*t**3)
   if(t===1)camera.clearViewOffset()
  }
  if(shake>.005){

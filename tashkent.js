@@ -1,0 +1,377 @@
+// Tashkent City Park and the four avenues around it, true to scale.
+// Ground and underpass structures write depth. Everything painted on them follows
+// the same relief and is drawn in order, so layers never flicker.
+function buildTashkent({T,scene,block,buildings,renderer,terrain}){
+ const {roads,paths,crossings,water,parks,buildings:plots,bounds}=tashkentData
+ const {surface,under,zone}=terrain,levelOf=road=>road.deep?(x,z)=>under(x,z,road.deep):surface
+
+ function texture(size,paint){
+  const c=document.createElement('canvas')
+  c.width=c.height=size
+  paint(c.getContext('2d'),size)
+  const map=new T.CanvasTexture(c)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+  return map
+ }
+ function speckle(g,size,count,low,high,alpha,grain){
+  for(let i=0;i<count;i++){
+   const c=low+Math.random()*(high-low)|0
+   g.fillStyle='rgba('+c+','+c+','+c+','+alpha+')'
+   g.fillRect(Math.random()*size,Math.random()*size,grain,grain)
+  }
+ }
+ const asphalt=texture(512,(g,s)=>{g.fillStyle='#a6a6a6';g.fillRect(0,0,s,s);speckle(g,s,26000,70,235,.32,1.6)})
+ const paving=texture(256,(g,s)=>{
+  g.fillStyle='#c9c9c9';g.fillRect(0,0,s,s);speckle(g,s,5000,120,240,.18,2)
+  g.fillStyle='#00000030'
+  for(let i=0;i<4;i++){g.fillRect(0,i*64,s,2);g.fillRect(i*64,0,2,s)}
+ })
+ const grass=texture(256,(g,s)=>{g.fillStyle='#b4b4b4';g.fillRect(0,0,s,s);speckle(g,s,16000,60,250,.25,2)})
+
+ let order=-40
+ function layer(map,tile,color,solid=false,cells=null){
+  const position=[],uv=[]
+  let level=surface,cut=null
+  // Split large faces so they bend with the ground.
+  function tri(a,b,c){
+   const ab=Math.hypot(a[0]-b[0],a[1]-b[1]),bc=Math.hypot(b[0]-c[0],b[1]-c[1]),ca=Math.hypot(c[0]-a[0],c[1]-a[1])
+   const most=Math.max(ab,bc,ca)
+   if(most>14&&!solid){
+    const mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2]
+    if(most===ab){const m=mid(a,b);tri(a,m,c);tri(m,b,c)}
+    else if(most===bc){const m=mid(b,c);tri(a,b,m);tri(a,m,c)}
+    else{const m=mid(c,a);tri(a,b,m);tri(m,b,c)}
+    return
+   }
+   if(cut&&cut((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3))return
+   const up=(b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1])>0
+   for(const p of up?[a,b,c]:[a,c,b]){position.push(p[0],level(p[0],p[1]),p[1]);uv.push(p[0]/tile,p[1]/tile)}
+  }
+  return {
+   tri,
+   // Height function and mask for the faces that follow.
+   on(height,mask=null){level=height;cut=mask},
+   quad(a,b,c,d){tri(a,b,c);tri(a,c,d)},
+   polygon(p){
+    const ring=p.slice(0,-1).map(q=>new T.Vector2(q[0],q[1]))
+    for(const f of T.ShapeUtils.triangulateShape(ring,[]))tri(...f.map(i=>[ring[i].x,ring[i].y]))
+   },
+   ribbon(line,extra=0){
+    const {left,right}=sides(line,extra)
+    for(let i=1;i<line.length;i++)this.quad(left[i-1],right[i-1],right[i],left[i])
+    for(const end of [0,line.length-1]){
+     const [x,z,w]=line[end],r=w/2+extra
+     for(let i=0;i<14;i++){
+      const a=i*Math.PI/7,b=a+Math.PI/7
+      tri([x,z],[x+r*Math.cos(a),z+r*Math.sin(a)],[x+r*Math.cos(b),z+r*Math.sin(b)])
+     }
+    }
+   },
+   done(){
+    const normal=new Float32Array(position.length)
+    for(let i=1;i<normal.length;i+=3)normal[i]=1
+    // Heavy layers are cut into cells; light ones stay in one piece.
+    tashkentCells(T,scene,{position:[position,3],normal:[normal,3],uv:[uv,2]},new T.MeshLambertMaterial({map,color,depthWrite:solid,polygonOffset:solid,polygonOffsetFactor:2,polygonOffsetUnits:8}),
+     {cell:position.length>270000?440:1320,...cells,order:order++,receiveShadow:true})
+   }
+  }
+ }
+ // Left and right borders of a centre line whose points are [x,z,width].
+ function sides(line,extra){
+  const left=[],right=[]
+  line.forEach(([x,z,w],i)=>{
+   const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)]
+   const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1,r=w/2+extra
+   left.push([x+dz/len*r,z-dx/len*r]);right.push([x-dz/len*r,z+dx/len*r])
+  })
+  return {left,right}
+ }
+
+ // Nearby road segments, for hiding paint and kerbs inside junctions.
+ const cell=24,grid=new Map()
+ function index(item,a,b,r){
+  for(let i=Math.floor((Math.min(a[0],b[0])-r)/cell);i<=Math.floor((Math.max(a[0],b[0])+r)/cell);i++)
+   for(let j=Math.floor((Math.min(a[1],b[1])-r)/cell);j<=Math.floor((Math.max(a[1],b[1])+r)/cell);j++){
+    const k=i*4096+j
+    if(!grid.has(k))grid.set(k,[])
+    grid.get(k).push(item)
+   }
+ }
+ roads.forEach((road,id)=>{
+  for(let i=1;i<road.p.length;i++){
+   const a=road.p[i-1],b=road.p[i]
+   index({a,b,id,road,first:i===1,last:i===road.p.length-1,angle:Math.atan2(b[1]-a[1],b[0]-a[0])},a,b,12)
+  }
+ })
+ // Streets and the underpass below them do not see each other.
+ function near(x,z,test,road=null){
+  const here=zone(x,z),deep=here&&road?road.deep&here.bit:0
+  for(const s of grid.get(Math.floor(x/cell)*4096+Math.floor(z/cell))||[]){
+   if(here&&(s.zebra?0:s.road.deep&here.bit)!==deep)continue
+   const {a,b}=s,dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz
+   if(!l)continue
+   const t=((x-a[0])*dx+(z-a[1])*dz)/l
+   const u=Math.max(0,Math.min(1,t)),ex=x-a[0]-u*dx,ez=z-a[1]-u*dz,d=Math.sqrt(ex*ex+ez*ez)
+   if(test(s,d,t,s.zebra?0:(a[2]+(b[2]-a[2])*u)/2))return true
+  }
+  return false
+ }
+ // Some crossings are mapped only to the middle of the road; carry them to the kerb.
+ const zebras=crossings.map(line=>line.map(p=>[...p]))
+ for(const line of zebras)for(const [end,from] of [[0,1],[line.length-1,line.length-2]]){
+  const p=line[end],q=line[from],len=Math.hypot(p[0]-q[0],p[1]-q[1])
+  if(!len||crossings.some((other,i)=>zebras[i]!==line&&[other[0],other.at(-1)].some(o=>Math.hypot(o[0]-p[0],o[1]-p[1])<1.5)))continue
+  const dx=(p[0]-q[0])/len,dz=(p[1]-q[1])/len
+  const onRoad=()=>near(p[0],p[1],(s,d,t,r)=>s.road.kind!=='service'&&d<r)
+  for(let i=0;i<40&&onRoad();i++){p[0]+=dx*.5;p[1]+=dz*.5}
+ }
+ for(const line of zebras)for(let i=1;i<line.length;i++)index({a:line[i-1],b:line[i],zebra:true},line[i-1],line[i],5)
+ const covered=(x,z,id,pad)=>near(x,z,(s,d,t,r)=>!s.zebra&&s.id!==id&&d<r+pad,roads[id])
+ const onZebra=(x,z,road)=>near(x,z,(s,d)=>s.zebra&&d<3,road)
+ // Walk along a street and report position, direction and width.
+ function walk(line,step,visit){
+  let travelled=0,next=step/2
+  for(let i=1;i<line.length;i++){
+   const a=line[i-1],b=line[i],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+   for(;next<=travelled+len;next+=step){
+    const t=(next-travelled)/len
+    visit(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,(b[0]-a[0])/len,(b[1]-a[1])/len,a[2]+(b[2]-a[2])*t,a[2]===b[2],next)
+   }
+   travelled+=len
+  }
+ }
+
+ const {x0,x1,z0,z1}=bounds
+ const soil=layer(grass,5,0x8e9468,true),lines=[-2160,-1500,-1000,-760]
+ for(let a=x0;a<=x1;a+=10)lines.push(a)
+ lines.push(760,1000,1500,2160)
+ const openCut=(x,z)=>{const q=zone(x,z);return !!q&&q.open}
+ // Leave the ground out around the open ramps; strips along them close the gap.
+ const ramp=(x,z)=>{
+  for(const c of terrain.corridors)for(let s=0;s<=c.portal;s+=5){
+   const p=c.point(s)
+   if(Math.abs((x-p.x)*p.dx+(z-p.z)*p.dz)<6&&Math.hypot(x-p.x,z-p.z)<p.half+7.1)return true
+  }
+  return false
+ }
+ soil.on((x,z)=>surface(x,z)-.05)
+ for(let i=1;i<lines.length;i++)for(let j=1;j<lines.length;j++){
+  const [a,b,c,d]=[lines[i-1],lines[i],lines[j-1],lines[j]]
+  if(!ramp((a+b)/2,(c+d)/2))soil.quad([a,c],[b,c],[b,d],[a,d])
+ }
+ // A strip along an underpass between two offsets from its centre line.
+ function strip(target,c,from,to,a,b){
+  for(let s=from;s<to;s+=4){
+   const e=Math.min(to,s+4),p=c.point(s),q=c.point(e)
+   const at=(k,o)=>[k.x-k.dz*o,k.z+k.dx*o]
+   target.quad(at(p,a(p)),at(p,b(p)),at(q,b(q)),at(q,a(q)))
+  }
+ }
+ for(const c of terrain.corridors){
+  for(const side of [-1,1])strip(soil,c,-15,c.portal+15,p=>side*p.half,p=>side*(p.half+16))
+  strip(soil,c,-15,0,p=>-p.half,p=>p.half)
+  strip(soil,c,c.portal,c.portal+15,p=>-p.half,p=>p.half)
+ }
+ soil.done()
+ // Underpass floor, walls, ceiling, lamps and the closed far end.
+ const slab=layer(asphalt,6,0x77777a,true)
+ slab.on((x,z)=>under(x,z)-.05)
+ for(const c of terrain.corridors)strip(slab,c,0,c.length,p=>-p.half,p=>p.half)
+ slab.done()
+ {
+  const faces=[],glow=[]
+  const face=(list,a,b,c,d)=>list.push(...a,...b,...c,...a,...c,...d)
+  for(const c of terrain.corridors){
+   const at=(s,o,lift,low)=>{const p=c.point(s),x=p.x-p.dz*o,z=p.z+p.dx*o;return [x,surface(x,z)-(low?terrain.depth({c,s}):0)+lift,z]}
+   for(let s=0;s<c.length;s+=4){
+    const e=Math.min(c.length,s+4),h=c.point(s).half,k=c.point(e).half
+    for(const side of [-1,1])face(faces,at(s,side*h,-.1,true),at(e,side*k,-.1,true),at(e,side*k,0),at(s,side*h,0))
+    if(e<=c.portal)continue
+    const from=Math.max(s,c.portal)
+    for(let i=0;i<4;i++)face(faces,at(from,-h+h*i/2,-terrain.roof),at(e,-k+k*i/2,-terrain.roof),at(e,-k+k*(i+1)/2,-terrain.roof),at(from,-h+h*(i+1)/2,-terrain.roof))
+    if(s%12===0)for(const o of [-9,9])face(glow,at(from,o-.25,-terrain.roof-.06),at(Math.min(e,from+3),o-.25,-terrain.roof-.06),at(Math.min(e,from+3),o+.25,-terrain.roof-.06),at(from,o+.25,-terrain.roof-.06))
+   }
+   const h=c.point(c.portal).half
+   for(let i=0;i<4;i++)face(faces,at(c.portal,-h+h*i/2,-terrain.roof),at(c.portal,-h+h*(i+1)/2,-terrain.roof),at(c.portal,-h+h*(i+1)/2,0),at(c.portal,-h+h*i/2,0))
+  }
+  for(const [list,material] of [[faces,new T.MeshLambertMaterial({color:0xa9a59c,side:T.DoubleSide})],[glow,new T.MeshBasicMaterial({color:0xfff1cf,side:T.DoubleSide})]]){
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(list,3))
+   g.computeVertexNormals()
+   const mesh=new T.Mesh(g,material)
+   mesh.renderOrder=order
+   scene.add(mesh)
+  }
+  order++
+  const rails=terrain.solids.filter(b=>b.parapet)
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:0xc9c4b8}),rails.length)
+  rails.forEach((b,i)=>mesh.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(b.x,b.y,b.z),b.quaternion,new T.Vector3(b.w,b.h,b.d))))
+  scene.add(mesh)
+  buildings.push(...terrain.solids)
+ }
+ const lawn=layer(grass,4,0x5f8a42)
+ parks.forEach(p=>lawn.polygon(p))
+ lawn.done()
+ const lake=layer(null,8,0x3f7f93)
+ water.forEach(p=>lake.polygon(p))
+ lake.done()
+ const walks=layer(paving,2.4,0xb9ab98),streets=roads.filter(r=>r.kind!=='service')
+ walks.on(surface,openCut)
+ for(const {p,w} of paths)walks.ribbon(p.map(q=>[...q,w]))
+ for(const p of tashkentParkPlan().squares)walks.polygon(p)
+ for(const r of streets){
+  // No pavement down in the underpass.
+  walks.on(surface,(x,z)=>{const q=zone(x,z);return !!q&&(q.open||!!(r.deep&q.bit))})
+  walks.ribbon(r.p,3.2)
+ }
+ walks.done()
+ paintTashkentPark({layer,paving})
+ // Building outlines only. The buildings themselves come in the next stage.
+ const footprint=layer(paving,2.4,0x8b8a90)
+ // Outline 203 is only the canopy of the planetarium.
+ plots.forEach(({p},i)=>{if(i!==203)footprint.polygon(p)})
+ footprint.done()
+ const tar=layer(asphalt,6,0x87888c)
+ for(const r of roads){tar.on(levelOf(r),r.deep?null:openCut);tar.ribbon(r.p)}
+ tar.done()
+
+ // Lines are thinner than a pixel beyond the distance where they are left out.
+ const paint=layer(null,1,0xf4f2ea,false,{cell:165,far:300})
+ const stripe=(x,z,dx,dz,long,wide)=>{
+  const a=dx*long/2,b=dz*long/2,c=-dz*wide/2,d=dx*wide/2
+  paint.quad([x-a+c,z-b+d],[x+a+c,z+b+d],[x+a-c,z+b-d],[x-a-c,z-b-d])
+ }
+ roads.forEach((road,id)=>{
+  if(road.kind==='service')return
+  paint.on(levelOf(road))
+  // Edge lines, broken wherever another road joins.
+  walk(road.p,2,(x,z,dx,dz,w)=>{
+   for(const s of [-1,1]){
+    const X=x-dz*s*(w/2-.35),Z=z+dx*s*(w/2-.35)
+    if(road.kind==='main'&&!covered(X,Z,id,.2)&&!onZebra(X,Z,road))stripe(X,Z,dx,dz,2.04,.13)
+   }
+  })
+  // Lane dashes: 3 m of paint, 6 m of gap. Two-way streets get a solid centre.
+  walk(road.p,1,(x,z,dx,dz,w,even,at)=>{
+   const lanes=Math.round((w-.6)/3.4),angle=Math.atan2(dz,dx)
+   if(!even||w<7)return
+   for(let i=1;i<lanes;i++){
+    const centre=!road.oneway&&i*2===lanes
+    if(!centre&&at%9>3)continue
+    const side=(i-lanes/2)*3.4,X=x-dz*side,Z=z+dx*side
+    const hidden=near(X,Z,(s,d,t,r)=>!s.zebra&&s.id!==id&&s.road.kind!=='service'&&t>0&&t<1&&d<r&&
+     (s.id<id||Math.abs(Math.sin(s.angle-angle))>.3),road)
+    if(!hidden&&!onZebra(X,Z,road))stripe(X,Z,dx,dz,1.02,centre&&lanes>2?.2:.13)
+   }
+  })
+ })
+ paint.on(surface,openCut)
+ for(const line of zebras)walk(line.map(p=>[...p,0]),1,(x,z,dx,dz)=>{
+  if(near(x,z,(s,d,t,r)=>!s.zebra&&s.road.kind!=='service'&&d<r-.4))stripe(x,z,-dz,dx,4,.5)
+ })
+ paint.done()
+
+ // Raised kerbs, open at junctions and driveways.
+ const kerb=[]
+ roads.forEach((road,id)=>{
+  if(road.kind==='service')return
+  const last=[null,null],ground=levelOf(road)
+  walk(road.p,3,(x,z,dx,dz,w)=>{
+   ;[-1,1].forEach((s,k)=>{
+    const at=r=>[x-dz*s*r,z+dx*s*r],inner=at(w/2),outer=at(w/2+.24)
+    if(covered(...outer,id,.05)||onZebra(...outer,road)){last[k]=null;return}
+    const p=last[k]
+    if(p&&Math.hypot(p.inner[0]-inner[0],p.inner[1]-inner[1])<6){
+     const h=.11,quad=(a,b,c,d)=>kerb.push(...a,...b,...c,...a,...c,...d)
+     const v=(q,y)=>[q[0],ground(q[0],q[1])+(y||-.08),q[1]]
+     quad(v(p.inner,0),v(inner,0),v(inner,h),v(p.inner,h))
+     quad(v(p.inner,h),v(inner,h),v(outer,h),v(p.outer,h))
+     quad(v(p.outer,h),v(outer,h),v(outer,0),v(p.outer,0))
+    }
+    last[k]={inner,outer}
+   })
+  })
+ })
+ const kerbs=new T.BufferGeometry()
+ kerbs.setAttribute('position',new T.Float32BufferAttribute(kerb,3))
+ kerbs.computeVertexNormals()
+ // Outward faces on either side of the street, so light them from both sides.
+ tashkentCells(T,scene,{position:[kerb,3],normal:[kerbs.attributes.normal.array,3]},new T.MeshLambertMaterial({color:0xc4c0b8,side:T.DoubleSide}),{cell:165,far:240})
+
+ // Street lamps give a sense of speed and are solid.
+ const lamps=[]
+ roads.forEach((road,id)=>{
+  if(road.kind==='service')return
+  walk(road.p,road.kind==='main'?36:44,(x,z,dx,dz,w)=>{
+   const r=w/2+1.1,X=x-dz*r,Z=z+dx*r
+   if(covered(X,Z,id,.7)||X<x0+2||X>x1-2||Z<z0+2||Z>z1-2)return
+   const q=zone(X,Z)
+   if(q&&(q.open||road.deep&q.bit))return
+   if(lamps.some(l=>Math.hypot(l.X-X,l.Z-Z)<14))return
+   const y=surface(X,Z)
+   lamps.push({X,Z,y,angle:Math.atan2(dx,dz)})
+   buildings.push({x:X,z:Z,y:y+4.5,w:.3,h:9,d:.3})
+  })
+ })
+ const metal=new T.MeshLambertMaterial({color:0x5d646b}),bulb=new T.MeshLambertMaterial({color:0xf5efdc})
+ const pose=new T.Object3D()
+ // Size and offset; the arm reaches over the road, which is local +X here.
+ for(const [size,offset,material] of [[[.17,9,.17],[0,4.5,0],metal],[[2.6,.11,.11],[1.2,8.9,0],metal],[[.9,.12,.3],[2.4,8.84,0],bulb]]){
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(...size).translate(...offset),material,lamps.length)
+  lamps.forEach(({X,Z,y,angle},i)=>{
+   pose.position.set(X,y,Z);pose.rotation.y=angle;pose.updateMatrix()
+   mesh.setMatrixAt(i,pose.matrix)
+  })
+  scene.add(mesh)
+ }
+
+ // Detailed buildings, sharing one facade texture.
+ const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
+ for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentSaroyMetro])build({T,kit,buildings,surface})
+ const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
+ kit.finish()
+ // Red and white barriers close the streets at the edge of the map.
+ for(let i=0,x=x0;x<x1;x+=5,i++)for(const z of [z0,z1])block(x+2.5,surface(x+2.5,z)+.45,z,5,1.1,.5,i%2?0xc23a35:0xe3dfd6)
+ for(let i=0,z=z0;z<z1;z+=5,i++)for(const x of [x0,x1])block(x,surface(x,z+2.5)+.45,z+2.5,.5,1.1,5,i%2?0xc23a35:0xe3dfd6)
+
+ // Small north-up map with the car's position.
+ const size=2*bounds.x1,hud=document.createElement('div'),mini=document.createElement('canvas')
+ mini.width=mini.height=384
+ const g=mini.getContext('2d')
+ g.scale(384/size,384/size);g.translate(-x0,-z0);g.lineCap=g.lineJoin='round'
+ g.fillStyle='#1b2836';g.fillRect(x0,z0,size,size)
+ const trace=p=>{g.beginPath();for(const q of p)g.lineTo(q[0],q[1])}
+ for(const [shapes,color] of [[parks,'#36845e'],[water,'#3fa0bd']])for(const p of shapes){trace(p);g.fillStyle=color;g.fill()}
+ for(const [kind,color] of [['service','#46586a'],['street','#8ea0b0'],['main','#eef3fa']])for(const r of roads)if(r.kind===kind){
+  trace(r.p);g.strokeStyle=color;g.lineWidth=r.p[0][2]+(kind==='main'?4:0);g.stroke()
+ }
+ hud.style.cssText='position:fixed;left:3vw;top:24%;width:clamp(86px,17vh,170px);pointer-events:none;z-index:2'
+ mini.style.cssText='display:block;width:100%;border-radius:12px;opacity:.92'
+ const arrow=document.createElement('div')
+ arrow.style.cssText='position:absolute;width:13px;height:17px;background:#ff4971;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)'
+ hud.append(mini,arrow)
+ document.body.append(hud)
+ // Tyres climb the same kerbs that are drawn: none at crossings, driveways and road ends.
+ function curbHeight(x,z,y=Infinity){
+  const deck=park.deckHeight(x,z)
+  if(deck)return deck
+  const q=zone(x,z),below=q&&(q.open||y<surface(x,z)-3)?{deep:q.bit}:null
+  let edge=Infinity,open=false,edgeOpen=false
+  near(x,z,(s,d,t,r)=>{
+   if(s.zebra){if(d<3)open=true}
+   else if(d-r<edge){edge=d-r;edgeOpen=s.road.kind==='service'||s.first&&t<0||s.last&&t>1}
+   return false
+  },below)
+  return open||edgeOpen?0:.11*Math.max(0,Math.min(1,(.28-Math.abs(edge-.12))/.16))
+ }
+ return {curbHeight,updateCityMap(x,z,yaw,parked){
+  // The garage buttons use the same corner of the screen.
+  hud.hidden=parked||document.body.classList.contains('painting')||Math.abs(x-garage.x)<11&&Math.abs(z-garage.z)<11
+  if(hud.hidden)return
+  arrow.style.left=100*(x-x0)/size+'%'
+  arrow.style.top=100*(z-z0)/size+'%'
+  arrow.style.transform='translate(-50%,-50%) rotate('+-yaw+'rad)'
+ }}
+}

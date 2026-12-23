@@ -1,38 +1,55 @@
 // Rigid chassis, SI units, Y up, local forward -Z. Each tyre independently
 // samples the surface along its suspension axis.
-function makeVehicle(profile){
+function makeVehicle(profile,curbHeight=()=>0,terrain=null){
  const C=CANNON,V=C.Vec3,world=new C.World({gravity:new V(0,-9.81,0)})
  world.broadphase=new C.SAPBroadphase(world)
  world.solver.iterations=14
  world.defaultContactMaterial.friction=.38
  world.defaultContactMaterial.restitution=.16
- function fixed(X,Y,Z,w,h,d,angle=0){
+ function fixed(X,Y,Z,w,h,d,angle=0,active=true){
   const b=new C.Body({mass:0,position:new V(X,Y,Z),shape:new C.Box(new V(w/2,h/2,d/2))})
   b.quaternion.setFromEuler(angle,0,0)
-  world.addBody(b)
+  if(active)world.addBody(b)
   return b
  }
- const ground=fixed(0,-1,0,700,2,700)
+ let ground
+ if(terrain){
+  const field=new C.Heightfield(terrain.data,{elementSize:terrain.step})
+  // Bound all four corners, including cells descending along the diagonal.
+  field.getAabbAtIndex=(i,j,box)=>{
+   const {step,data}=terrain,l=data[i],r=data[i+1]
+   box.lowerBound.set(i*step,j*step,Math.min(l[j],l[j+1],r[j],r[j+1]))
+   box.upperBound.set((i+1)*step,(j+1)*step,Math.max(l[j],l[j+1],r[j],r[j+1]))
+  }
+  ground=new C.Body({mass:0,position:new V(-limit,0,limit),shape:field})
+  ground.quaternion.setFromEuler(-Math.PI/2,0,0)
+  world.addBody(ground)
+ }else ground=fixed(0,-1,0,2*limit+4,2,2*limit+4)
  const wallMaterial=new C.Material()
- for(const b of buildings)fixed(b.x,b.y??b.h/2,b.z,b.w??22,b.h,b.d??22).material=wallMaterial
- for(const s of [-1,1]){
-  fixed(s*limit,6,0,.5,14,665).material=wallMaterial
-  fixed(0,6,s*limit,665,14,.5).material=wallMaterial
+ // Only obstacles near the car take part in the simulation.
+ const obstacles=buildings.map(b=>{
+  const w=b.w??22,d=b.d??22,body=fixed(b.x,b.y??b.h/2,b.z,w,b.h,d,0,false)
+  if(b.angle)body.quaternion.setFromEuler(0,b.angle,0)
+  if(b.quaternion)body.quaternion.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)
+  body.material=wallMaterial
+  body.surface=b.surface
+  return {body,x:b.x,z:b.z,reach:80+Math.hypot(w,d)/2,active:false}
+ })
+ const centre={x:Infinity,z:Infinity}
+ function activate({x,z}){
+  if(Math.hypot(x-centre.x,z-centre.z)<20)return
+  centre.x=x;centre.z=z
+  for(const o of obstacles){
+   const near=Math.hypot(x-o.x,z-o.z)<o.reach
+   if(near===o.active)continue
+   o.active=near
+   if(near)world.addBody(o.body)
+   else world.removeBody(o.body)
+  }
  }
- const slope=.31
- const ramp=fixed(8,5*Math.sin(slope)-2*Math.cos(slope)-.02,-32-1.85*Math.sin(slope),4,4,10,slope)
- const deck=new T.Group()
- deck.position.set(8,5*Math.sin(slope)-.15*Math.cos(slope)-.02,-32);deck.rotation.x=slope
- scene.add(deck)
- function strip(X,Y,Z,w,h,d,color){
-  const m=new T.Mesh(cube,new T.MeshBasicMaterial({color}))
-  m.position.set(X,Y,Z);m.scale.set(w,h,d);deck.add(m)
-  return m
- }
- strip(0,-1.85,0,4,4,10,0x41415a)
  for(const s of [-1,1]){
-  strip(s*1.92,.16,0,.16,.04,10,0x42fff5)
-  for(let i=-3;i<=3;i+=2)strip(.78*s,.165,i,1.85,.03,.26,0xffc040).rotation.y=-s*.49
+  fixed(s*limit,0,0,.5,40,2*limit+1).material=wallMaterial
+  fixed(0,0,s*limit,2*limit+1,40,.5).material=wallMaterial
  }
  const mass=profile.mass,height=profile.height,offset=profile.wheelbase*(profile.rearShare-.5)
  const chassis=new C.Body({mass,collisionFilterGroup:2,angularDamping:.22,linearDamping:.001})
@@ -41,15 +58,14 @@ function makeVehicle(profile){
  chassis.addShape(new C.Box(new V(width*.41,(roof-.78)/2,length*.25)),new V(0,(roof+.78)/2-height,.14-offset))
  world.addBody(chassis)
  chassis.material=new C.Material()
- ramp.material=new C.Material()
  ground.material=new C.Material()
  world.addContactMaterial(new C.ContactMaterial(chassis.material,ground.material,{friction:.075,restitution:.08}))
- world.addContactMaterial(new C.ContactMaterial(chassis.material,ramp.material,{friction:.015,restitution:.01}))
- // Low rebound, low friction: the body can slide along a wall without snagging.
- world.addContactMaterial(new C.ContactMaterial(chassis.material,wallMaterial,{friction:.04,restitution:0}))
+ // Low rebound, low friction: the body can slide along a wall without snagging. Stiff, or full
+ // throttle would slowly press the car into the wall until the solver throws it out.
+ world.addContactMaterial(new C.ContactMaterial(chassis.material,wallMaterial,{friction:.04,restitution:0,contactEquationStiffness:1e8}))
  // Keep the velocity parallel to the wall while the nose swings clear.
  const incoming=new V(),tangent=new V(),outward=new V()
- let recovery=0,slide=0,direction=1,softContact=false
+ let recovery=0,slide=0,direction=1,softContact=false,escape=0,throttle=0
  function turnError(){
   const f=chassis.vectorToWorldFrame(new V(0,0,-direction))
   const dx=tangent.x+.085*outward.x,dz=tangent.z+.085*outward.z
@@ -57,7 +73,7 @@ function makeVehicle(profile){
  }
  world.addEventListener('preStep',()=>{
   const vel=chassis.velocity,rate=chassis.angularVelocity
-  softContact=false
+  softContact=false;escape=0
   let walls=0
   for(const q of world.contacts){
    const first=q.bi===chassis
@@ -84,7 +100,13 @@ function makeVehicle(profile){
     slide=0
     const away=vel.dot(outward)
     softContact=motion===0&&walls===1
-    const limit=Math.max(0,normalSpeed)+.8*impact
+    // A standing car that full throttle has pressed into the wall must be let out, however
+    // gently, or it sinks further until the solver throws it into the air.
+    if(motion===0&&throttle&&chassis.vectorToWorldFrame(new V(0,0,-throttle)).dot(outward)<=0){
+     const depth=q.bi.position.vadd(q.ri).vsub(q.bj.position).vsub(q.rj).dot(q.ni)
+     escape=Math.max(escape,Math.min(.5,6*Math.max(0,depth-.03)))
+    }
+    const limit=Math.max(0,normalSpeed)+.8*impact+escape
     if(away>limit)vel.vsub(outward.scale(away-limit),vel)
    }
    recovery=.32
@@ -116,10 +138,12 @@ function makeVehicle(profile){
  })
  for(const w of wheels)w.ray=new C.RaycastResult()
  let wingAngle=0
- function resetBody(X,Z){
+ function resetBody(X,Z,startYaw=0){
   slide=recovery=wingAngle=0
-  chassis.position.set(X,height,Z+offset)
-  chassis.quaternion.set(0,0,0,1)
+  chassis.position.set(X+offset*Math.sin(startYaw),height+(terrain?.elevation(X,Z)??0),Z+offset*Math.cos(startYaw))
+  chassis.quaternion.setFromAxisAngle(new V(0,1,0),startYaw)
+  chassis.previousPosition.copy(chassis.position)
+  chassis.previousQuaternion.copy(chassis.quaternion)
   for(const a of [chassis.velocity,chassis.angularVelocity,chassis.force,chassis.torque])a.setZero()
   chassis.aabbNeedsUpdate=true
   chassis.wakeUp()
@@ -127,6 +151,7 @@ function makeVehicle(profile){
  }
  function step(dt){
   if(dt<=0)return
+  activate(chassis.position)
   const gas=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')
   const turn=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')
   const brake=keys.has('Space'),speed=Math.abs(v),damp=T.MathUtils.damp
@@ -164,7 +189,7 @@ function makeVehicle(profile){
    pivot.position.y=.20
    if(w.grounded){
     const p=ray.hitPointWorld,vel=chassis.getVelocityAtWorldPoint(p,new V())
-    const distance=ray.distance
+    const distance=ray.distance-(ray.body===ground||ray.body.surface?curbHeight(p.x,p.z,p.y):0)
     pivot.position.y=T.MathUtils.clamp(height+.21-distance+w.radius,.2,.58)
     // Preload balances static axle weights. Progressive bump stops limit bottoming.
     const compression=height+.21-distance
@@ -212,14 +237,14 @@ function makeVehicle(profile){
    const rate=chassis.angularVelocity.dot(up)
    chassis.torque.vadd(up.scale(-mass*3.6*rate*(1-slip)),chassis.torque)
   }
-  incoming.copy(velocity)
+  incoming.copy(velocity);throttle=gas
   world.step(dt)
   // Tyre forces are integrated after preStep. Suppress their low-speed kick only
   // while pressing into the wall, leaving reverse and steering free.
   if(softContact&&!turn&&incoming.dot(outward)<.02&&
      chassis.vectorToWorldFrame(new V(0,0,-gas)).dot(outward)<=0){
    const kick=velocity.dot(outward)
-   if(kick>0)velocity.vsub(outward.scale(kick),velocity)
+   if(kick>escape)velocity.vsub(outward.scale(kick-escape),velocity)
   }
   const local=chassis.vectorToLocalFrame(velocity)
   v=-local.z;lateral=local.x

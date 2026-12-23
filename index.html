@@ -88,20 +88,54 @@ body.parked :is(header,footer,aside,#pad .steer,#pad .pedals,[data-code]),body.p
  #carList img{width:24vw;max-width:115px}
  #carList small{font-size:10px}
 }
+#maps{position:fixed;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);width:min(290px,80vw);padding:12px;z-index:5;border:1px solid #57fff555;border-radius:18px;background:#100e29f7;box-shadow:0 12px 44px #08041577}
+#garage #cancelMap{font-size:22px;width:34px;height:34px;padding:0}
+#mapList{display:grid;gap:7px}
+#garage #mapList button{display:block;width:100%;height:64px;text-align:left;padding:0 14px;border-color:#ffffff20;text-shadow:0 1px 5px #000}
+#garage #mapList button[aria-pressed=true]{border:2px solid #57fff5}
+#mapList small{letter-spacing:.3px;text-transform:none}
+#credit{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:2px;font:10px Arial;color:#fff;opacity:.8;text-decoration:none;text-shadow:0 1px 3px #000;z-index:1}
+@media(max-height:460px){#garage #mapsButton{height:32px}}
 #ignition{display:none;position:fixed;z-index:4;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);align-items:center;gap:11px;padding:12px 23px;border:1px solid #a6fff6;background:#57fff5;color:#111028;font:900 14px Arial;letter-spacing:1px;border-radius:28px;box-shadow:0 0 24px #57fff540;cursor:pointer;touch-action:manipulation}
 body:not(.painting) #ignition:not(:disabled){display:flex}
 body:not(.parked) #ignition{font-size:11px;padding:7px 12px;bottom:8px}
 body:not(.parked) #ignition svg{width:15px;height:15px}
 #ignition[aria-pressed=true]{color:#fff;background:#56162a;border-color:#ff7093;box-shadow:0 0 20px #ff407044}
 #ignition:active{scale:.98}
+body.arriving>:not(canvas):not(#arrival){visibility:hidden!important}
+#arrival{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 100%,#663362,#16112e 72%);text-align:center}
+#arrival[hidden],#arrival button[hidden]{display:none}
+#arrival.fly{background:linear-gradient(transparent 65%,#0c081955)}
+#arrival.fly div{display:none}
+#arrival b{display:block;font:italic 900 clamp(26px,6vw,72px) Arial;letter-spacing:.02em;margin:10px 0 22px}
+#arrival small{color:#65f8ef;letter-spacing:.34em}
+#arrival progress{display:block;width:100%;height:4px;accent-color:#62ffec}
+#arrival button{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:max(24px,env(safe-area-inset-right));background:#100e29cc;color:white;border:1px solid #ffffff77;border-radius:24px;padding:14px 22px;cursor:pointer;font:bold 14px Arial}
+#arrival button:hover{border-color:#65f8ef}
 </style>
+<script src="maps.js?v=relief1"></script>
+<div id="arrival" hidden>
+ <div role="status"><small>NEON RUSH</small><b>TOSHKENT CITY</b><progress aria-label="Xarita yuklanmoqda"></progress></div>
+ <button type="button" hidden>Skip Intro &#187;</button>
+</div>
+<script>
+if(selectMap()===maps.city){
+ document.body.classList.add('arriving')
+ document.getElementById('arrival').hidden=false
+}
+</script>
 <button id="ignition" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg><span>START ENGINE</span></button>
 <div id="garage">
  <div id="choice"><button id="carsButton" aria-expanded="false" aria-controls="picker">Mashina</button>
+ <button id="mapsButton" aria-controls="maps" aria-expanded="false">Xarita</button>
  <button id="paintButton" aria-controls="palette" aria-expanded="false"><i></i>Rang</button></div>
  <section id="picker" hidden aria-label="Mashina tanlash">
   <div class="pickTitle">Mashina tanlash <button id="cancelCar" aria-label="Yopish">×</button></div>
   <div id="carList"></div>
+ </section>
+ <section id="maps" hidden aria-label="Xarita tanlash">
+  <div class="pickTitle">Xarita tanlash <button id="cancelMap" aria-label="Yopish">×</button></div>
+  <div id="mapList"></div>
  </section>
  <div id="palette" hidden><span id="paintTitle" aria-live="polite"></span><span id="swatches"></span>
  <input type="color" id="customPaint" aria-label="Boshqa rang" title="Boshqa rang">
@@ -114,13 +148,16 @@ body:not(.parked) #ignition svg{width:15px;height:15px}
 </nav>
 <button id="gear" data-quality>⚙ Sifat</button>
 <section id="quality" aria-label="Tasvir sifati" hidden>Tasvir sifati<div></div><p></p></section>
-<header>NEON <b>RUSH</b><small>01 / ERKIN HAYDASH</small></header>
-<footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <b>T</b> Tramplin　 <b>Y</b> Yonlama　 <b>G</b> Sifat　 <b>R</b> Tiklash</footer>
+<header>NEON <b>RUSH</b><small id="mapTitle">01 / ERKIN HAYDASH</small></header>
+<a id="credit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+<footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <span id="rampKeys"><b>T</b> Tramplin　 <b>Y</b> Yonlama　 </span><b>G</b> Sifat　 <b>R</b> Tiklash</footer>
 <aside><small id="transmission"></small><b id="drift" hidden>DRIFT</b><br><strong id="speed">000</strong> KM/H<div id="bar"></div></aside>
-<script src="three.min.js"></script><script src="cannon.js"></script><script src="profiles.js?v=picker1"></script><script src="powertrain.js?v=cars1"></script><script src="vehicle.js?v=garage1"></script><script src="performance.js?v=8"></script><script>
+<script src="three.min.js"></script><script src="cannon.js"></script><script src="profiles.js?v=picker1"></script><script src="powertrain.js?v=cars1"></script><script src="tashkent-terrain.js?v=lake1"></script><script src="tashkent-kit.js?v=cells1"></script><script src="tashkent-nest.js?v=kit1"></script><script src="tashkent-hilton.js?v=kit1"></script><script src="tashkent-towers.js?v=towers1"></script><script src="tashkent-banks.js?v=banks2"></script><script src="tashkent-planetarium.js?v=1"></script><script src="tashkent-mall.js?v=mall1"></script><script src="tashkent-blocks.js?v=1"></script><script src="tashkent-streets.js?v=streets2"></script><script src="tashkent-saroy.js?v=saroy1"></script><script src="tashkent.js?v=blocks1"></script><script src="vehicle.js?v=motion1"></script><script src="performance.js?v=8"></script><script>
 {
  const id=new URL(location.href).searchParams.get('car')
  const packs=['g63','malibu'].includes(id)?[id]:['chimera']
+ if(selectMap().data)document.write('<script src="'+selectMap().data+'?v=relief1"><\/script>')
+ if(selectMap().data)document.write('<script src="tashkent-park.js?v=cells1"><\/script>')
  for(const name of packs)document.write('<script src="'+name+'.data.js?v=dash1"><\/script>')
 }
-</script><script src="interior.js?v=dash1"></script><script src="road-car.js?v=dash1"></script><script src="paint.js?v=zone1"></script><script src="garage.js"></script><script src="game.js?v=zone1"></script></html>
+</script><script src="interior.js?v=dash1"></script><script src="road-car.js?v=dash1"></script><script src="paint.js?v=zone1"></script><script src="garage.js?v=hills1"></script><script src="city-data.js"></script><script src="terrain.js"></script><script src="city.js?v=start2"></script><script src="nest-one.js?v=2"></script><script src="hilton.js?v=start2"></script><script src="lake.js"></script><script src="congress.js"></script><script src="game.js?v=intro1"></script></html>

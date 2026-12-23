@@ -25,6 +25,12 @@ Three.js r160 va cannon-es 0.20.0 kutubxonalari loyiha bilan birga tarqatiladi. 
 Adapted for Neon Rush with compressed textures, rescaled geometry, articulated wheels and spoiler, and brake lighting.
 Rebuild the offline asset with Node and sharp installed using `node pack-agera.cjs koenigsegg_agera_rs.glb`.
 
+## Toshkent City Claude
+
+Garajdagi «Xarita» tugmasidan yoki `?map=claude` havolasi bilan tanlanadi. Yo‘llar 1:1 masshtabda. Yer balandligi NASA SRTM (30 m) ma’lumotidan, binolar shovqini tozalangan; aniqligi bir necha metr. Furqat ko‘chasi Navoiy va Islom Karimov ko‘chalari ostidan o‘tadi, bu yer osti yo‘llarining chuqurligi (6,6 m) taxminiy. Nest One 266,5 m (shpil uchigacha), konturi OpenStreetMap’dan, tom pog‘onalari va fasadi suratlar bo‘yicha taxminiy. Kodi `tashkent.js`, `tashkent-terrain.js`, `tashkent-kit.js` (binolar uchun umumiy qismlar), `tashkent-nest.js`, `tashkent-hilton.js`, `tashkent-towers.js` (Bomi va SQB), `tashkent-banks.js` (Asaka va Aloqabank), `tashkent-mall.js` (Tashkent City Mall, Summit, Fairmont va Residence; konturlari OpenStreetMap’dan, qavat va fasadlari suratlardan), `tashkent-saroy.js` (Xalqlar do‘stligi saroyi, maydoni va shu nomdagi metro binosi; saroy xarita chegarasidan tashqarida, haqiqiy joyida turadi), `tashkent-planetarium.js` (planetariy), `tashkent-park.js` (park: daraxtlar, chiroqlar, ko‘priklar, pavilyonlar) va `maps.js` ichida, ma’lumotni yangilash: `node build-tashkent.cjs` (internet kerak). Ko‘cha bezagi (daraxtlar, svetoforlar, belgilar, bekatlar) `tashkent-streets.js` da, hozircha faqat Navoiy ko‘chasi: svetofor va bekatlar joyi OpenStreetMap’dan, ko‘rinishi suratlardan.
+
+Xarita ma’lumoti © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
+
 ## Mashina fizikasi
 
 Ekranning pastidagi ro‘yxatdan profilni tanlang. O‘yin qaytadan boshlanadi. Profilni havolada ham tanlash mumkin (`?car=agera`, `?car=malibu`, `?car=g63`). Har bir profil o‘z kuzovi va salonini yuklaydi. Agera RS fizikasi bilan Chimera kuzovi va saloni ishlatiladi. Malibu 2LZ uchun Malibu XL, 2020 G63 uchun 2019 G63 fizika sozlamalari saqlangan.

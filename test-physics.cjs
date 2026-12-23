@@ -1,12 +1,15 @@
 const fs=require('fs'),vm=require('vm'),T=require('./three.min.js')
 const read=file=>fs.readFileSync(__dirname+'/'+file+'.js','utf8')
 const game=read('game')
-const src=['cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
-for(const id of ['agera','malibu','g63'])vm.runInNewContext(src+'\n'+run.toString().replace('function run(){','').trim().slice(0,-1),{T,id,console,assert:require('node:assert')})
+const src=['terrain','cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
+const motion=game.slice(game.indexOf('const physicsStep='),game.indexOf('const rig='))
+const advance=game.slice(game.indexOf(' accumulator+=dt'),game.indexOf(' collisionEffects(dt)',game.indexOf(' accumulator+=dt')))
+for(const id of ['agera','malibu','g63'])vm.runInNewContext(src+'\n'+motion+'\nfunction advanceFrame(dt){'+advance+'\n}\n'+game.slice(game.indexOf('function press(e)'),game.indexOf('function release(code)'))+'\n'+run.toString().replace('function run(){','').trim().slice(0,-1),{T,id,console,assert:require('node:assert')})
 function run(){
+ const repairs=[],parked=false,reshape=value=>repairs.push(value)
  const profile=profiles[id]
  console.log(id)
- const buildings=[{x:80,z:-100,h:25}],limit=340,cube=new T.BoxGeometry(),scene=new T.Scene(),keys=new Set()
+ let limit=640; const buildings=[{x:80,z:-100,h:25}],cube=new T.BoxGeometry(),scene=new T.Scene(),keys=new Set()
  buildGarage(T,null,()=>{},buildings,12)
  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
  let x,z,v,yaw,heading,steer,slip,lateral,drifting,hit
@@ -16,7 +19,45 @@ function run(){
   pivot.position.set(s*.865,0,d*profile.wheelbase/2)
   wheels.push({pivot,wheel:new T.Group(),radius:d<0?profile.frontRadius:profile.rearRadius})
  }
- const engine=new Powertrain(profile),vehicle=makeVehicle(profile)
+ const engine=new Powertrain(profile)
+ const terrain=createTerrain(640)
+ const hills=makeVehicle(profile,undefined,terrain)
+ for(const X of [-280,260]){
+  hills.resetBody(X,175)
+  engine.reset()
+  v=yaw=steer=slip=lateral=0
+  keys.add('KeyW')
+  for(let i=0;i<720;i++){
+   hills.step(1/120)
+   const gap=hills.chassis.position.y-hills.height-terrain.elevation(x,z)
+   assert(Math.abs(gap)<.12,'Suspension gap '+gap)
+  }
+  assert(z<120&&wheels.every(w=>w.grounded))
+  keys.clear()
+ }
+ console.log('Terrain OK',id)
+ limit=340
+ const vehicle=makeVehicle(profile)
+ const car=new T.Group()
+ for(const fps of [15,30,60,90,144,240]){
+  accumulator=0
+  vehicle.resetBody(0,180)
+  const {chassis}=vehicle
+  const originalStep=vehicle.step
+  vehicle.step=dt=>{
+   chassis.previousPosition.copy(chassis.position)
+   chassis.position.z-=30*dt
+  }
+  let lastZ=180
+  for(let frame=1;frame<=fps;frame++){
+   advanceFrame(1/fps)
+   renderPose(accumulator/physicsStep)
+   assert(Math.abs(car.position.z-(180-30*Math.max(0,frame/fps-physicsStep)))<1e-7)
+   if(frame>=4)assert(car.position.z<lastZ)
+   lastZ=car.position.z
+  }
+  vehicle.step=originalStep
+ }
  function reset(){
   keys.clear();engine.reset();vehicle.resetBody(0,180)
   v=yaw=steer=slip=lateral=0
@@ -24,11 +65,38 @@ function run(){
  }
  function step(n){for(let i=0;i<n;i++)vehicle.step(1/120)}
  reset()
+ for(const angle of [-2.4,0,Math.PI/2,Math.PI]){
+  vehicle.resetBody(12,180,angle)
+  renderPose(.5)
+  assert(Math.hypot(car.position.x-12,car.position.z-180)<1e-8)
+  assert(car.quaternion.angleTo(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle))<1e-6)
+  const centre=vehicle.chassis.pointToWorldFrame(new CANNON.Vec3(0,0,-vehicle.offset))
+  const front=vehicle.chassis.vectorToWorldFrame(new CANNON.Vec3(0,0,-1))
+  assert(Math.hypot(centre.x-12,centre.z-180)<1e-8)
+  assert(Math.hypot(front.x+Math.sin(angle),front.z+Math.cos(angle))<1e-8)
+ }
+ for(const key of ['KeyW','KeyS']){
+  reset()
+  keys.add(key)
+  step(240)
+  const speed=v,omega=wheels.map(w=>w.omega)
+  assert(Math.abs(speed)>1)
+  repairs.length=0
+  press({code:'KeyR'})
+  press({code:'KeyR',repeat:true})
+  assert(repairs.length===1 && repairs[0]===null)
+  const local=vehicle.chassis.vectorToLocalFrame(vehicle.chassis.velocity)
+  assert(Math.abs(local.z+speed)<1e-8 && Math.abs(local.x-lateral)<1e-8)
+  assert.deepStrictEqual(wheels.map(w=>w.omega),omega)
+  step(1)
+  assert(Math.abs(v-speed)<.5)
+ }
+ reset()
  vehicle.resetBody(garage.x,garage.spawnZ)
  hit=null
  keys.add('KeyW')
- for(let i=0;i<480&&vehicle.chassis.position.z>8;i++)step(1)
- assert(!hit&&z<9&&Math.abs(x-garage.x)<.1)
+ for(let i=0;i<480&&vehicle.chassis.position.z>garage.z-18;i++)step(1)
+ assert(!hit&&z<garage.z-17&&Math.abs(x-garage.x)<.1)
  console.log('Garage exit OK',id)
  reset()
  const load=()=>wheels.reduce((sum,w)=>sum+w.load,0)

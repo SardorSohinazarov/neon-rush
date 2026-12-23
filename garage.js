@@ -1,5 +1,5 @@
 // The lower storey replaces one solid city block. Local -Z opens onto the street.
-const garage={x:26,z:26,spawnZ:27,ceiling:5.4}
+const garage={x:170,z:270,spawnZ:271,ceiling:5.4}
 function buildGarage(T,scene,block,buildings,height){
  const {x,z,ceiling}=garage
  const cyan=0x51ffee,pink=0xff4282,steel=0x34334d,ink=0x131428,white=0xe6f8ff
