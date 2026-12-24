@@ -46,9 +46,12 @@ function batchMeshes(T,root,skip=[]){
 }
 // Render height in real screen pixels, like video quality. Auto starts at the
 // screen's own resolution and only steps down, never below 720p, when needed.
+// Every change stops the picture for a moment, so a try that failed is repeated
+// after twice as long.
 function createQuality(renderer){
  const modes=['auto',360,480,720,1080],key='neonrush-quality'
  let mode='auto',scale=1,time=0,frames=0,slow=0,steady=0,hold=0,before=0,settle=2,fps=0
+ let pause=60,patience=30,raised=false
  try{
   const saved=localStorage.getItem(key)
   mode=modes.find(m=>String(m)===saved)??'auto'
@@ -68,6 +71,7 @@ function createQuality(renderer){
   get fps(){return fps},
   set(next){
    mode=next;scale=1;hold=before=0
+   pause=60;patience=30;raised=false
    try{localStorage.setItem(key,next)}catch{}
    restart();apply()
   },
@@ -84,17 +88,18 @@ function createQuality(renderer){
     // blur would be pointless, so restore the picture and wait a minute.
     const useless=fps<before*1.08
     before=0
-    if(useless){scale=1;hold=60;settle=1;apply();return}
+    if(useless){scale=1;hold=pause;pause=Math.min(960,pause*2);raised=false;settle=1;apply();return}
    }
    if(hold>0){hold--;return}
    if(fps<48){
     steady=0
-    if(++slow<2||top()*scale<=720)return
-    before=fps;scale-=.12;slow=0;settle=1;apply()
+    if(++slow<3||top()*scale<=720)return
+    if(raised)patience=Math.min(960,patience*2)
+    raised=false;before=fps;scale-=.17;slow=0;settle=1;apply()
    }else{
     slow=0
     // Retry a sharper picture after a long smooth run.
-    if(++steady>=30&&fps>57&&scale<1){scale=Math.min(1,scale+.12);steady=0;settle=1;apply()}
+    if(++steady>=patience&&fps>57&&scale<1){raised=true;scale=Math.min(1,scale+.17);steady=0;settle=1;apply()}
    }
   }
  }
