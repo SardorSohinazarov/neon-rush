@@ -118,9 +118,12 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    }
  }
  roads.forEach((road,id)=>{
+  // Metres along the road, counted like in ribbon.
+  let from=Math.abs(road.p[0][0]*7+road.p[0][1]*3)%97
   for(let i=1;i<road.p.length;i++){
-   const a=road.p[i-1],b=road.p[i]
-   index({a,b,id,road,first:i===1,last:i===road.p.length-1,angle:Math.atan2(b[1]-a[1],b[0]-a[0])},a,b,12)
+   const a=road.p[i-1],b=road.p[i],long=Math.hypot(b[0]-a[0],b[1]-a[1])
+   from+=long
+   index({a,b,id,road,long,from:from-long,first:i===1,last:i===road.p.length-1,angle:Math.atan2(b[1]-a[1],b[0]-a[0])},a,b,12)
   }
  })
  // Streets and the underpass below them do not see each other.
@@ -329,6 +332,9 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
 
  tashkentKerb.build({T,scene,roads,border,level:around,kerb,limit:660})
 
+ tashkentRoughness.build({T,scene,roads,level:levelOf,small:typeof touchDevice!=='undefined'&&touchDevice,
+  free:(x,z,road,id,pad)=>Math.max(Math.abs(x),Math.abs(z))<650&&!zone(x,z)&&!covered(x,z,id,pad)&&!near(x,z,(s,d)=>s.zebra&&d<4)})
+
  // Street lamps give a sense of speed and are solid.
  const lamps=[]
  roads.forEach((road,id)=>{
@@ -359,7 +365,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  // Detailed buildings, sharing one facade texture.
  const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
  for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentUTower,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
- tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,small:typeof touchDevice!=='undefined'&&touchDevice})
+ tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
  const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
  kit.finish()
  buildTashkentTraffic({T,scene,terrain,buildings})
@@ -393,6 +399,21 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  function curbHeight(x,z,y=Infinity,radius=0){
   const deck=park.deckHeight(x,z)
   return deck?deck+kerb:terrain.raise(x,z,y,radius)
+ }
+ // Unevenness under a wheel. Where roads overlap, the one painted last is on top.
+ terrain.rough=(x,z,y=Infinity)=>{
+  if(park.deckHeight(x,z))return 0
+  const q=zone(x,z),place={kind:'',across:0,along:0}
+  let top=-1
+  near(x,z,(s,d,t,r)=>{
+   if(s.zebra||d>=r)return false
+   const rank=s.id+(s.road.kind==='service'?0:roads.length)
+   if(rank<top)return false
+   top=rank;place.kind=s.road.kind;place.along=s.from+t*s.long
+   place.across=((x-s.a[0])*(s.b[1]-s.a[1])-(z-s.a[1])*(s.b[0]-s.a[0]))/s.long
+   return false
+  },q&&(q.open||y<surface(x,z)-3)?{deep:q.bit}:null)
+  return tashkentRoughness.height(x,z,top<0?null:place)
  }
  return {curbHeight,updateCityMap(x,z,yaw,parked){
   // The garage buttons use the same corner of the screen.

@@ -28,7 +28,7 @@ function paintTashkentAround({layer,asphalt,grass}){
  }
 }
 
-function buildTashkentAround({T,scene,surface,buildings,small=false}){
+function buildTashkentAround({T,scene,surface,buildings,renderer,small=false}){
  if(typeof tashkentAround==='undefined')return
  const {hypot,min,max,abs,round,floor,atan2,PI}=Math,shape=tashkentAroundShape,EDGE=660
  let seed=4817
@@ -67,7 +67,7 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  const built=[],added=[],others=[]
  for(const [tall,kind,touches,q] of tashkentAround.buildings){
   let p=shape(q)
-  if(tashkentStadium.stands(p))continue
+  if(tashkentStadium.stands(p)||tashkentLandmarks.stands(p))continue
   if(modelled(p)){others.push(p);continue}
   const area=p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1]},0)/2
   if(area<0)p.reverse()
@@ -104,6 +104,7 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  const material=tashkentGround.haze(new T.MeshLambertMaterial({map,vertexColors:true}))
  material.userData.shades=true
  tashkentStadium.build({T,scene,surface})
+ tashkentLandmarks.build({T,scene,surface,renderer})
  const root=new T.Group()
  root.name='City around'
  tashkentCells(T,root,{position:[data.position,3],normal:[data.normal,3],uv:[data.uv,2],color:[data.color,3]},material,{cell:440})
@@ -114,7 +115,7 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  d.setTransform(scale,0,0,scale,n/2,n/2);d.lineJoin=d.lineCap='round';d.strokeStyle=d.fillStyle='#fff'
  const trace=(p,close)=>{d.beginPath();for(const q of p)d.lineTo(q[0],q[1]);if(close)d.closePath()}
  d.lineWidth=7
- for(const p of [...built,...others,...tashkentStadium.taken]){trace(p,true);d.fill();d.stroke()}
+ for(const p of [...built,...others,...tashkentStadium.taken,...tashkentLandmarks.taken]){trace(p,true);d.fill();d.stroke()}
  for(const [w,,q] of tashkentAround.roads){d.lineWidth=w+4;trace(shape(q));d.stroke()}
  for(const [w,p] of tashkentStadium.lanes){d.lineWidth=w+4;trace(p);d.stroke()}
  for(const [line,q] of tashkentAround.water){d.lineWidth=line?14:4;trace(shape(q),!line);if(!line)d.fill();d.stroke()}

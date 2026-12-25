@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),T=require('./three.min.js')
 const read=file=>fs.readFileSync(__dirname+'/'+file+'.js','utf8')
 const game=read('game')
-const src=['tashkent.data','tashkent-terrain','tashkent-kerb','cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
+const src=['tashkent.data','tashkent-terrain','tashkent-kerb','tashkent-asphalt','tashkent-roughness','cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
 const motion=game.slice(game.indexOf('const physicsStep='),game.indexOf('const rig='))
 const advance=game.slice(game.indexOf(' accumulator+=dt'),game.indexOf(' collisionEffects(dt)',game.indexOf(' accumulator+=dt')))
 for(const id of ['agera','malibu','g63'])vm.runInNewContext(src+'\n'+motion+'\nfunction advanceFrame(dt){'+advance+'\n}\n'+game.slice(game.indexOf('function press(e)'),game.indexOf('function release(code)'))+'\n'+run.toString().replace('function run(){','').trim().slice(0,-1),{T,THREE:T,id,console,assert:require('node:assert')})
@@ -37,6 +37,42 @@ function run(){
   keys.clear()
  }
  console.log('Terrain OK',id)
+ // An uneven street: felt, but the car keeps to its line and its wheels to the ground.
+ {
+  const body=hills.chassis,dt=1/120,smooth=()=>0,uneven=(x,z)=>tashkentRoughness.height(x,z,{kind:'street',across:x-260,along:-z})
+  const ride=(rough,kmh,from,length)=>{
+   terrain.rough=rough
+   hills.resetBody(260,from);engine.reset();v=yaw=steer=slip=lateral=0
+   for(let i=0;i<60;i++)hills.step(dt)
+   body.velocity.set(0,0,-kmh/3.6)
+   let sum=0,n=0,most=0,air=0,last=body.velocity.y,load=0
+   for(let i=0;z>from-length;i++){
+    body.velocity.z=-kmh/3.6;hills.step(dt)
+    const a=(body.velocity.y-last)/dt;last=body.velocity.y
+    if(i<60)continue
+    sum+=a*a;n++;most=Math.max(most,Math.abs(a));air=Math.max(air,wheels.filter(w=>!w.load).length);load=Math.max(load,...wheels.map(w=>w.load))
+   }
+   return {rms:Math.sqrt(sum/n),most,air,load,off:Math.abs(x-260)}
+  }
+  for(const kmh of [40,80,120,200]){
+   const a=ride(smooth,kmh,600,420),b=ride(uneven,kmh,600,420)
+   console.log('rough',kmh,'km/h rms',a.rms.toFixed(2),'->',b.rms.toFixed(2),'peak',b.most.toFixed(1),'m/s2, light wheels',b.air,'aside',b.off.toFixed(2),'was',a.off.toFixed(2))
+   assert(b.rms>a.rms+.05&&b.rms<2.2&&b.air<=(kmh>150?2:0)&&Math.abs(b.off-a.off)<.6,'Rough road at '+kmh)
+  }
+  // Works in the road: one sunken trench, one manhole under the right wheels.
+  const {works,cells}=tashkentRoughness
+  for(const [name,o] of [['trench',{x:260,z:400,dx:0,dz:-1,wide:.7,long:12,lift:-.015}],['manhole',{x:260+profile.halfTrack,z:400,dx:0,dz:-1,cover:1,lift:-.022}]]){
+   for(let i=30;i<36;i++)for(let j=48;j<52;j++)cells.set(i*4096+j,[o])
+   for(const kmh of [30,60]){
+    const b=ride(uneven,kmh,440,60)
+    console.log(name,kmh,'km/h peak',b.most.toFixed(1),'m/s2 load',b.load|0,'light wheels',b.air)
+    assert(b.most>.4&&b.most<9,name)
+   }
+   cells.clear()
+  }
+  terrain.rough=smooth
+  console.log('Rough road OK',id)
+ }
  limit=340
  // Over a kerb at z=100 onto the pavement: the car stays up there, upright and in one piece.
  {
