@@ -47,6 +47,8 @@ function tashkentLevels(T,versions){
 // All facades live in one layered texture, so a building costs a few draw calls however many
 // kinds of wall it has. Alpha holds the glass: 1 mirrors the sky, 0 is a matt wall.
 function createBuildingKit({T,scene,renderer,small=false}){
+ // Most phones cannot read packed blocks and keep plain pixels.
+ const packed=renderer.extensions.has('WEBGL_compressed_texture_s3tc')
  const size=small?256:512,layers=[],keys=new Map(),uniform={value:null}
  let seed=51
  const random=()=>(seed=seed*16807%2147483647)/2147483647
@@ -84,22 +86,24 @@ function createBuildingKit({T,scene,renderer,small=false}){
     rect(b,'#fff',x,y,rw,rh)
    }
   },w,h)
-  const colour=a.getImageData(0,0,size,size).data,gloss=b.getImageData(0,0,size,size).data
+  // Whole pixels at a time, alpha in the top byte.
+  const words=g=>new Uint32Array(g.getImageData(0,0,size,size).data.buffer),colour=words(a),gloss=words(b)
   // The first row of a data texture is its bottom.
-  const data=new Uint8Array(size*size*4)
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-   const i=(y*size+x)*4,j=((size-1-y)*size+x)*4
-   data[i]=colour[j];data[i+1]=colour[j+1];data[i+2]=colour[j+2];data[i+3]=gloss[j]
-  }
+  const data=new Uint32Array(size*size)
+  for(let y=0,i=0;y<size;y++)for(let x=0,j=(size-1-y)*size;x<size;x++,i++,j++)data[i]=colour[j]&0xffffff|gloss[j]<<24
   // Smaller copies are averaged here: drivers were seen to corrupt the mipmaps they generate
   // for layered textures.
   const chain=[data]
   for(let n=size/2;n>=1;n/=2){
-   const from=chain[chain.length-1],to=new Uint8Array(n*n*4),row=n*8
-   for(let y=0,i=0;y<n;y++)for(let x=0,j=y*2*row;x<n;x++,j+=8)for(let k=0;k<4;k++,i++)to[i]=from[j+k]+from[j+k+4]+from[j+k+row]+from[j+k+row+4]+2>>2
+   const from=chain[chain.length-1],to=new Uint32Array(n*n),row=n*2,half=0xff00ff
+   // Two channels in one sum: each has 16 bits of room.
+   for(let y=0,i=0;y<n;y++)for(let x=0,j=y*2*row;x<n;x++,i++,j+=2){
+    const p=from[j],q=from[j+1],r=from[j+row],s=from[j+row+1]
+    to[i]=(p&half)+(q&half)+(r&half)+(s&half)+0x20002>>>2&half|((p>>>8&half)+(q>>>8&half)+(r>>>8&half)+(s>>>8&half)+0x20002>>>2&half)<<8
+   }
    chain.push(to)
   }
-  keys.set(key,layers.push(chain)-1)
+  keys.set(key,layers.push(chain.map((level,k)=>new Uint8Array((packed?tashkentPack(level,size>>k):level).buffer)))-1)
   return layers.length-1
  }
  const blank=layer('blank',1,1,()=>{})
@@ -256,8 +260,8 @@ function createBuildingKit({T,scene,renderer,small=false}){
    layers.forEach((chain,i)=>{data.set(chain[k],i*level.length);chain[k]=null})
    return {data,width:size>>k,height:size>>k}
   })
-  // The one array texture of Three.js that takes ready mipmaps; the pixels are plain RGBA.
-  const t=new T.CompressedArrayTexture(mipmaps,size,size,layers.length,T.RGBAFormat,T.UnsignedByteType)
+  // The one array texture of Three.js that takes ready mipmaps, packed or plain.
+  const t=new T.CompressedArrayTexture(mipmaps,size,size,layers.length,packed?T.RGBA_S3TC_DXT5_Format:T.RGBAFormat,T.UnsignedByteType)
   t.wrapS=t.wrapT=T.RepeatWrapping
   t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
   t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
