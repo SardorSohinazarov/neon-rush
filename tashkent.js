@@ -359,7 +359,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  // Detailed buildings, sharing one facade texture.
  const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
  for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentUTower,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
- tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,small:typeof touchDevice!=='undefined'&&touchDevice})
+ tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
  const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
  kit.finish()
  buildTashkentTraffic({T,scene,terrain,buildings})
