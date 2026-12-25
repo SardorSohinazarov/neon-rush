@@ -139,7 +139,7 @@ const updateLake=buildLake(T,scene,terrain,buildings,true,limit)
 const {updateCityMap,curbHeight}=buildTashkent({T,scene,block,buildings,renderer,terrain})
 buildCongressHall(T,scene,buildings,elevation,true)
 tashkentGround.bake({T,renderer,scene,surface:terrain.surface,sun:sunward,small:touchDevice})
-const city=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),parts.length)
+const city=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),parts.length);city.name='Solid blocks'
 parts.forEach(([m,c],i)=>{city.setMatrixAt(i,m);city.setColorAt(i,c)})
 scene.add(city)
 const keys=new Set(),clock=new T.Clock()
@@ -728,6 +728,7 @@ function frame(){
   camera.position.set(px+radius*Math.sin(angle),cameraY+floorY,pz+radius*Math.cos(angle))
   camera.lookAt(px-7.3*Math.sin(facing)*blend**3,floorY+T.MathUtils.lerp(h,.65,blend),pz-7.3*Math.cos(facing)*blend**3)
   if(introActive)flyIn(elapsed,px,floorY,pz,distance,h+1,h,left)
+  reflections.update(car.position)
   renderer.render(scene,camera)
   requestAnimationFrame(frame)
   return
@@ -801,6 +802,9 @@ function frame(){
   camera.rotateZ((Math.random()-.5)*.032*shake)
  }
  if(inside)cockpit(speed,dt)
+ else mirrorFrame++
+ // The mirrors of the cabin and the reflections on the car take turns.
+ if(mirrorFrame%2===0)reflections.update(car.position)
  document.querySelector('#speed').textContent=String(Math.round(speed*3.6)).padStart(3,'0')
  document.querySelector('#bar').style.transform='scaleX('+Math.min(1,speed/55)+')'
  renderer.render(scene,camera)
@@ -829,6 +833,7 @@ function warmUp(){
   if(o.isLOD)o.autoUpdate=auto
  }
 }
+const reflections=createCarReflections({T,renderer,scene,car,small:touchDevice})
 cityShade.apply({T,scene})
 warmUp()
 frame()
