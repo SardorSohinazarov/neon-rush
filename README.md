@@ -82,3 +82,15 @@ Malibu massasi, ayrim uzatma nisbatlari, moment egri chiziqlari, og‘irlik mark
 - The green Mercedes-Benz Conecto city bus in the traffic is our own model, built by `tashkent-bus.js` from photographs.
 
 Adaptations include geometry extraction, texture compression, movable steering and wheel groups, and live mirror surfaces. With Node, three@0.160.0 and sharp installed, rebuild using `node pack-cars.cjs malibu <source.glb>` or `node pack-cars.cjs g63 <source.glb>`.
+
+### Chevrolet Cobalt LTZ 2014 — ?car=cobalt
+
+Model by [Q.SARDOR](https://sketchfab.com/3d-models/chevrolet-cobalt-ltz-2014-f91cbef731444f939e263041400216ca), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rescaled, deduplicated wheels, adjusted materials, animated steering and derived preview. Rebuild with node pack-cars.cjs cobalt chevrolet_cobalt_ltz_2014.glb.
+
+The 2014 mesh uses the Uzbekistan 1.5 AT [catalogue](https://chevrolet.uz/storage/images/catalog_auto/4/TPvBM5MFod6lptMPo8Tqclyv5ODY0e9C3a5Dso9u.pdf) targets (1243 kg, 12.6 s, 170 km/h) and [manual](https://chevrolet.uz/storage/images/exp_files/17/fShfYh7qsUlBqJ2dTiGA2zeC5jlgmvkHCdTf7MyE.pdf) engine peaks and wheelbase. Effective rolling radius approximates a loaded 195/65 R15. Gear ratios, converter response, mass distribution, grip, steering, damping, brakes and drag are simulation estimates.
+
+### Gentra 1.5 AT — ?car=gentra
+
+[Gentra by uzb_rx7](https://sketchfab.com/3d-models/gentra-99f158337e2741ac9af2848675f9128a), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted scale, materials, steering and wheel pivots, rendered preview. Rebuild with node pack-cars.cjs gentra gentra.glb.
+
+[Uz-Daewoo Gentra](https://uzdaewoo.ru/auto/gentra/characteristics/) dimensions and track, Uzbekistan [Lacetti catalogue](https://chevrolet.uz/storage/images/catalog_auto/5/8U9jTsHin1LOunR0AuUlZrfU2TwrVVJJpI4zJ5lQ.pdf) AT targets (13.1 s, 171 km/h, 78 kW), [manual](https://chevrolet.uz/storage/images/exp_files/18/ZX1CmZihueVVMLQpU6r3X94jspGcJiPk05Nmtxql.pdf) AT ratios, final drive 4.110 and upper curb mass 1245 kg. Torque interpolation, converter, steering, suspension rates, load distribution, grip, braking and aero are estimates for the game.

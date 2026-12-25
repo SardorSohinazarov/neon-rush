@@ -4,3 +4,6 @@
 *-result.txt
 node_modules/
 .env*
+
+!cobalt-thumb.png
+!gentra-thumb.png

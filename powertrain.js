@@ -62,7 +62,9 @@ class Powertrain {
   const curve=low+(high-low)*Math.max(0,Math.min(1,(rpm-a)/(b-a)))
   const torque=Math.min(curve,p.kW*1000*30/(Math.PI*rpm))
   const governor=p.limit?Math.max(0,Math.min(1,(p.limit-speed*3.6)/2)):1
-  const pull=governor*this.throttle*torque*(.52+.48*this.boost)
+  // Torque converter multiplication fades as the turbine catches up in first.
+  const converter=1+(this.gear===1?(p.converterGain||0)*Math.max(0,1-road/4500):0)
+  const pull=converter*governor*this.throttle*torque*(p.bar===0?1:.52+.48*this.boost)
   const drag=Math.min(1,Math.abs(speed)/4)*(this.limit?1:1-this.throttle)*(18+rpm*.009)
   const clutch=this.shift?0:Math.min(1,(1+Math.abs(speed)/4)/(this.gear||1))
   const drive=this.limit||this.braking||handbrake&&!burnout?0:pull
