@@ -527,14 +527,20 @@ if(introActive){
  }
  skip.onclick=finishIntro
  window.addEventListener('keydown',skipKey,true)
- window.addEventListener('load',()=>{
+ // The window has loaded before this file starts, so wait for the pictures of the car themselves.
+ // A car may have none (the Cobalt): one entry of our own ends as soon as this file has run.
+ const loads=T.DefaultLoadingManager
+ loads.itemStart('game')
+ setTimeout(()=>loads.itemEnd('game'))
+ loads.onLoad=()=>{
+  if(introReady)return
   requestAnimationFrame(()=>{
    clock.getDelta()
    introReady=true
    arrival.classList.add('fly')
    skip.hidden=false
   })
- },{once:true})
+ }
 }
 function flyIn(elapsed,px,py,pz,distance,height,target,left){
  if(introReady)introTime+=elapsed
