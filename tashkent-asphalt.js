@@ -44,7 +44,7 @@ const tashkentAsphalt={
  // Goes on top of the common look of the ground.
  look(T,material,small){
   this.wear.value??=this.paint(T,small)
-  const ground=material.onBeforeCompile
+  const ground=material.onBeforeCompile,key=material.customProgramCacheKey()
   material.onBeforeCompile=s=>{
    ground(s)
    s.uniforms.roadWear=this.wear
@@ -65,6 +65,8 @@ const tashkentAsphalt={
  float seal=smoothstep(.1,.5,wear.g);
  diffuseColor.rgb*=(.62+.62*stone)*(.55+.9*wear.r)*(1.-.06*track-.045*oil)*(1.-.2*seal);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.2,.16)*(.6+.6*stone),edge*(.25+.35*city.b));
+ // Dirt and shade in the gutter.
+ diffuseColor.rgb*=1.-.4*onRoad*smoothstep(.5,.9,vLane.w)*(1.-smoothstep(0.,.2,vLane.z*.5-abs(vLane.x)));
  polish=clamp(.35+.24*track+.15*seal+.5*(wear.b-.5)-.3*edge,0.,1.);
 #include <normal_fragment_begin>`)
     // directLight still holds the sun here, already without the car's shadow.
@@ -78,7 +80,7 @@ const tashkentAsphalt={
  reflectedLight.indirectDiffuse+=vec3(.62,.6,.56)*city.a*pow(1.-facing,6.)*(.08+.2*polish);}
 #endif`)
   }
-  material.customProgramCacheKey=()=>'ground-asphalt'
+  material.customProgramCacheKey=()=>'ground-asphalt'+key.replace('ground-hard','')
   return material
  }
 }

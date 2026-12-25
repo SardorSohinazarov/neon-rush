@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),T=require('./three.min.js')
 const read=file=>fs.readFileSync(__dirname+'/'+file+'.js','utf8')
 const game=read('game')
-const src=['tashkent.data','tashkent-terrain','cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
+const src=['tashkent.data','tashkent-terrain','tashkent-kerb','cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
 const motion=game.slice(game.indexOf('const physicsStep='),game.indexOf('const rig='))
 const advance=game.slice(game.indexOf(' accumulator+=dt'),game.indexOf(' collisionEffects(dt)',game.indexOf(' accumulator+=dt')))
 for(const id of ['agera','malibu','g63'])vm.runInNewContext(src+'\n'+motion+'\nfunction advanceFrame(dt){'+advance+'\n}\n'+game.slice(game.indexOf('function press(e)'),game.indexOf('function release(code)'))+'\n'+run.toString().replace('function run(){','').trim().slice(0,-1),{T,THREE:T,id,console,assert:require('node:assert')})
@@ -38,6 +38,32 @@ function run(){
  }
  console.log('Terrain OK',id)
  limit=340
+ // Over a kerb at z=100 onto the pavement: the car stays up there, upright and in one piece.
+ {
+  const climber=makeVehicle(profile,(x,z,y,radius)=>tashkentKerb.height(100-z,false,.11,radius)),body=climber.chassis,dt=1/120
+  const climb=(angle,kmh,gas)=>{
+   const a=angle*Math.PI/180,speed=kmh/3.6,run=4/Math.sin(a),turn=Math.PI/2-a
+   climber.resetBody(-Math.sin(turn)*run,100+Math.cos(turn)*run,-turn);engine.reset();v=steer=slip=lateral=0;yaw=-turn
+   for(let i=0;i<60;i++)climber.step(dt)
+   body.velocity.set(Math.sin(turn)*speed,0,-Math.cos(turn)*speed);if(gas)keys.add('KeyW')
+   let g=0,peak=0,tilt=0,air=0,last=body.velocity.y
+   for(let i=0;i<Math.max(60,(2*run)/speed/dt+90);i++){
+    climber.step(dt)
+    g=Math.max(g,Math.abs(body.velocity.y-last)/dt/9.81);last=body.velocity.y
+    peak=Math.max(peak,body.position.y-climber.height);air=Math.max(air,wheels.filter(w=>!w.grounded).length)
+    tilt=Math.max(tilt,57.3*Math.acos(Math.min(1,1-2*(body.quaternion.x**2+body.quaternion.z**2))))
+   }
+   keys.clear()
+   const end=body.position.y-climber.height,out=body.velocity.length()*3.6
+   console.log('kerb',angle,'deg',kmh,'km/h: peak',(peak*100).toFixed(0),'end',(end*100).toFixed(0),'cm g',g.toFixed(1),'tilt',tilt.toFixed(0),'air',air,'z',(z-100).toFixed(1),'out',out.toFixed(0))
+   return {end,peak,tilt,past:z<98}
+  }
+  for(const q of [[90,8,true],[90,30],[90,60],[30,40],[15,60],[30,100]]){
+   const {end,peak,tilt,past}=climb(...q)
+   assert(past&&Math.abs(end-.11)<.04&&peak<.75&&tilt<20,'Kerb '+q)
+  }
+  console.log('Kerb OK',id)
+ }
  const vehicle=makeVehicle(profile)
  const car=new T.Group()
  for(const fps of [15,30,60,90,144,240]){

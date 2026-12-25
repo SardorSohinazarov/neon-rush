@@ -46,7 +46,7 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
   return {d:best,s}
  }
  // --- Where one carriageway leads into another. side: 1 right, -1 left of the longer road.
- const level=(id,q)=>roads[id].deep?terrain.under(q.x,q.z,roads[id].deep):terrain.surface(q.x,q.z)
+ const level=(id,q)=>terrain.road(q.x,q.z,roads[id].deep)
  const exits=new Map([...lines.keys()].map(id=>[id,[]]))
  const sideOf=(q,p)=>(p.x-q.x)*-q.dz+(p.z-q.z)*q.dx>0?1:-1
  for(const [id,line] of lines){
@@ -168,7 +168,7 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
    const a=even[max(0,i-1)],b=even[min(n-1,i+1)],l=hypot(b.x-a.x,b.z-a.z)||1
    out.x[i]=q.x;out.z[i]=q.z;out.dx[i]=(b.x-a.x)/l;out.dz[i]=(b.z-a.z)/l
    const deep=roads[q.id].deep
-   out.y[i]=deep?terrain.under(q.x,q.z,deep):terrain.surface(q.x,q.z)
+   out.y[i]=terrain.road(q.x,q.z,deep)
    out.rank[i]=1+q.w/100
    // Room for changing lanes, to either side of the path.
    const line=lines.get(q.id),l0=line[clamp(q.s,0,line.length-1)],o=(q.x-l0.x)*-l0.dz+(q.z-l0.z)*l0.dx
@@ -537,7 +537,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    const wall=[-nose,0,nose].some(o=>within(x+f*o,z+g*o,car.y)||deep&&!terrain.zone(x+f*o,z+g*o))||!deep&&terrain.zone(x,z)?.open&&!zone?.open||max(abs(x),abs(z))>657
    if(wall){w.set(-w.x*.15,0,-w.z*.15);a.set(0,a.y*.4,0);b.position.x=car.x;b.position.z=car.z}
    else{car.x=x;car.z=z}
-   car.y=deep||terrain.zone(car.x,car.z)?.open?terrain.under(car.x,car.z,3):terrain.surface(car.x,car.z)
+   car.y=deep||terrain.zone(car.x,car.z)?.open?terrain.road(car.x,car.z,3):terrain.road(car.x,car.z)
    car.v=hypot(w.x,w.z);car.dx=-Math.sin(car.yaw);car.dz=-Math.cos(car.yaw)
    car.spin-=p*dt/car.kind.r
    b.position.y=car.y+CENTRE

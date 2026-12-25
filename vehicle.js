@@ -189,7 +189,8 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
    pivot.position.y=.20
    if(w.grounded){
     const p=ray.hitPointWorld,vel=chassis.getVelocityAtWorldPoint(p,new V())
-    const distance=ray.distance-(ray.body===ground||ray.body.surface?curbHeight(p.x,p.z,p.y):0)
+    const street=ray.body===ground||ray.body.surface,rise=street?curbHeight(p.x,p.z,p.y,w.radius):0
+    const distance=ray.distance-rise
     pivot.position.y=T.MathUtils.clamp(height+.21-distance+w.radius,.2,.58)
     // Preload balances static axle weights. Progressive bump stops limit bottoming.
     const compression=height+.21-distance
@@ -200,6 +201,8 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
     w.load=load
     if(load>0)contacts++
     const forward=chassis.vectorToWorldFrame(new V(-Math.sin(a),0,-Math.cos(a)))
+    // The corner of a kerb pushes back while the wheel climbs it.
+    const bump=rise>0&&rise<.11?T.MathUtils.clamp((curbHeight(p.x+.04*forward.x,p.z+.04*forward.z,p.y,w.radius)-curbHeight(p.x-.04*forward.x,p.z-.04*forward.z,p.y,w.radius))/.08,-.6,.6):0
     const right=forward.cross(n);right.normalize()
     n.cross(right,forward)
     const along=vel.dot(forward),across=vel.dot(right)
@@ -217,7 +220,7 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
     push=T.MathUtils.clamp(push,-longitudinal,longitudinal)
     const available=Math.sqrt(grip*grip-push*push)*(1-.78*lock)
     const side=-(slide ? .12 : 1)*available*Math.tanh(profile.corner[axle]*across/Math.max(3,Math.abs(along)))
-    const force=n.scale(load).vadd(forward.scale(push)).vadd(right.scale(side))
+    const force=n.scale(load).vadd(forward.scale(push-Math.min(load,2*preload)*bump)).vadd(right.scale(side))
     chassis.applyForce(force,p.vsub(chassis.position))
     w.omega=engine.burnout&&!front?engine.rpm*Math.PI/(30*engine.ratio()):along*(1-lock)/radius
    }else w.omega*=Math.exp(-dt*.3)
