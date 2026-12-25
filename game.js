@@ -829,5 +829,6 @@ function warmUp(){
   if(o.isLOD)o.autoUpdate=auto
  }
 }
+cityShade.apply({T,scene})
 warmUp()
 frame()

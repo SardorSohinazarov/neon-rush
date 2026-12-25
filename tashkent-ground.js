@@ -88,7 +88,7 @@ const tashkentGround={
    for(const x of [-R,R])for(const y of [-30,280])for(const z of [-R,R])box.expandByPoint(p.set(x,y,z).applyMatrix4(inverse))
    Object.assign(camera,{left:box.min.x,right:box.max.x,bottom:box.min.y,top:box.max.y,near:-box.max.z-5,far:-box.min.z+5})
    camera.updateProjectionMatrix();camera.layers.set(7)
-   const target=new T.WebGLRenderTarget(res,res,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})
+   const target=new T.WebGLRenderTarget(res,res,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false,format:T.RedFormat})
    target.depthTexture=new T.DepthTexture(res,res,T.UnsignedIntType)
    renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,camera)
    return {target,range:camera.far-camera.near,matrix:new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)}
@@ -141,7 +141,13 @@ void main(){
   }
   renderer.autoClear=clear
   renderer.setRenderTarget(kept.target);renderer.shadowMap.autoUpdate=kept.auto
-  for(const t of [fromSun.target,above.target]){t.depthTexture.dispose();t.dispose()}
+  // The view of the map from the sun stays: city-shade.js reads it for everything above the ground.
+  const lasting=R===this.reach
+  if(lasting){
+   cityShade.depth.value=fromSun.target.depthTexture
+   cityShade.matrix.value=new T.Matrix4().makeScale(res/2,res/2,.5).multiply(new T.Matrix4().makeTranslation(1,1,1)).multiply(fromSun.matrix)
+  }
+  for(const t of lasting?[above.target]:[fromSun.target,above.target]){t.depthTexture.dispose();t.dispose()}
   wear.dispose();relief.dispose();quad.geometry.dispose();quad.material.dispose();depthOnly.dispose()
   return out.texture
  }
