@@ -1,6 +1,7 @@
 // Other cars on the avenues of the Toshkent City map. They follow the one-way carriageways of
 // tashkentData.roads in their own lane, keep their distance, overtake, give way and stop at the lights.
-// They live around the player only and are light copies of the player's own cars (traffic-cars.data.js).
+// They live around the player only and are light copies of the player's own cars (traffic-cars.data.js),
+// with the green city buses of tashkent-bus.js among them.
 // How often each car and colour is met, and how people drive, is a guess.
 const tashkentTraffic={update(){},cars:[],routes:[],parked:[]}
 
@@ -255,6 +256,12 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
   return out
  }
  for(const k of kinds)k.shapes.push(coarse(k.shapes.at(-1)))
+ // One in ten is a city bus. Buses are never parked and keep their own colours.
+ if(typeof tashkentBusModel!=='undefined')for(const sign of [{number:'131',lines:["DO'STLIK 2-MAVZESI",'OLIMPIYA SHAHARCHASI'],lit:true},{number:'80',lines:['SERGELI 7-MAVZESI',"MUHAMMAD YUSUF KO'CHASI"],lit:false}]){
+  const b=tashkentBusModel(T,sign)
+  kinds.push({id:'bus'+sign.number,bus:true,share:.05/.9,mass:11500,W:b.size[0],H:b.size[1],L:b.size[2],r:b.radius,base:b.rear-b.front,front:-b.front,rear:b.rear,eager:0,shapes:b.shapes})
+ }
+ {const all=kinds.reduce((s,k)=>s+k.share,0);for(const k of kinds)k.share/=all}
  const COUNT=small?30:60,STEPS=small?[14,55,110]:[26,85,150]
  const material=new T.MeshStandardMaterial({vertexColors:true,envMapIntensity:1.15})
  material.onBeforeCompile=s=>{
@@ -281,7 +288,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    .replace('#include <color_fragment>','#include <color_fragment>\nif(part==1)diffuseColor.rgb=vec3(.012,.016,.02);')
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=part==0?.24:part==1?.06:part==2?.8:.28;')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=part==0?.28:part==1?.3:part==3?.75:0.;')
-   .replace('#include <emissivemap_fragment>','if(part==4)totalEmissiveRadiance+=vec3(1.7,.03,.02)*(.06+vSigns.x);if(part==7)totalEmissiveRadiance+=vec3(.34,.36,.4);if(outer&&part>3&&(vSide<0.?vSigns.y:vSigns.z)>.5)totalEmissiveRadiance=vec3(2.,.62,.03);')
+   .replace('#include <emissivemap_fragment>','if(part==4)totalEmissiveRadiance+=vec3(1.7,.03,.02)*(.06+vSigns.x);if(part==6)totalEmissiveRadiance+=vec3(.5,.72,.9);if(part==7)totalEmissiveRadiance+=vec3(.34,.36,.4);if(outer&&part>3&&(vSide<0.?vSigns.y:vSigns.z)>.5)totalEmissiveRadiance=vec3(2.,.62,.03);')
  }
  const layer=(shapes,COUNT)=>shapes.map(g=>{
   const signs=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4),rolling=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4)
@@ -325,6 +332,17 @@ vec3 turnWheel(vec3 p,vec3 o){
   o.x-=o.dz*off;o.z+=o.dx*off
   return o
  }
+ // Where the car stands at s. A bus is long: both of its axles follow the path, the body lies between.
+ const fore={},aft={}
+ const seat=(car,s,o)=>{
+  const k=car.kind
+  if(!k.bus)return spotOf(car,s,o)
+  spotOf(car,s+k.front,fore);spotOf(car,s-k.rear,aft)
+  const x=fore.x-aft.x,z=fore.z-aft.z,l=hypot(x,z)
+  if(l<1)return spotOf(car,s,o)
+  o.dx=x/l;o.dz=z/l;o.x=aft.x+o.dx*k.rear;o.z=aft.z+o.dz*k.rear;o.y=aft.y+(fore.y-aft.y)*k.rear/k.base
+  return o
+ }
  const player={x:0,y:0,z:0,dx:0,dz:-1,v:0,vx:0,vz:0,L:4.5,W:1.9,fx:0,fz:-1}
  const spot={}
  // Put a car on the road where the player does not see it appear.
@@ -340,7 +358,8 @@ vec3 turnWheel(vec3 p,vec3 o){
    const k=pick(kinds)
    if(cars.some(c=>c.live&&c!==car&&abs(c.y-spot.y)<3&&hypot(c.x-spot.x,c.z-spot.z)<(c.kind.L+k.L)/2+9))continue
    Object.assign(car,{live:true,kind:k,route:r,s,L:k.L,W:k.W,mood:.84+random()*.2+.12*k.eager,gap:.95+random()*.75-.2*k.eager,pull:1.3+random()*.7+1.1*k.eager,delay:.25+random()*.9,ready:0,caught:false,push:0,side:0,shift:0,slip:0,pass:random()*2,dive:0,diveV:0,lean:0,leanV:0,crashed:false,rest:0,wait:0,stuck:0,spin:0,steer:0,brake:0,force:0,errX:0,errZ:0,errYaw:0,yaw:undefined,age:first?9:0,mark:random()*10})
-   Object.assign(car,spot)
+   if(k.bus)Object.assign(car,{v:0,mood:.68+random()*.1,gap:1.3+random()*.4,pull:.95+random()*.3})
+   Object.assign(car,seat(car,s,spot))
    // Not faster than a queue right ahead allows.
    car.v=min(r.v[floor(s)]*car.mood,...cars.filter(c=>c.live&&c!==car&&hypot(c.x-spot.x,c.z-spot.z)<45).map(c=>c.v+3),14)
    car.paint=new T.Color(pick(paints)[1])
@@ -379,17 +398,21 @@ vec3 turnWheel(vec3 p,vec3 o){
  function clearBeside(car,side){
   const free=(o,v)=>{
    if(abs(o.y-car.y)>4)return true
-   const ex=o.x-car.x,ez=o.z-car.z,on=ex*car.dx+ez*car.dz,across=-ex*car.dz+ez*car.dx-(side-car.shift)
-   return abs(across)>2.3||on>8+car.v*.9+max(0,car.v-v)*3||on<-(8+max(0,v-car.v)*3.5)
+   const both=(car.L+o.L)/2+3.4,ex=o.x-car.x,ez=o.z-car.z,on=ex*car.dx+ez*car.dz,across=-ex*car.dz+ez*car.dx-(side-car.shift)
+   return abs(across)>2.3||on>both+car.v*.9+max(0,car.v-v)*3||on<-(both+max(0,v-car.v)*3.5)
   }
-  return cars.every(o=>o===car||!o.live||free(o,o.crashed?0:o.v)&&(abs(o.side-o.shift)<.5||free({x:o.x-o.dz*(o.side-o.shift),y:o.y,z:o.z+o.dx*(o.side-o.shift)},o.v)))
+  return cars.every(o=>o===car||!o.live||free(o,o.crashed?0:o.v)&&(abs(o.side-o.shift)<.5||free({L:o.L,x:o.x-o.dz*(o.side-o.shift),y:o.y,z:o.z+o.dx*(o.side-o.shift)},o.v)))
    &&free(player,player.vx*car.dx+player.vz*car.dz)
  }
  // Does somebody stand on the car's path in the junction behind this stop line?
  const full=(car,line)=>{
   for(let s=line+4;s<min(line+46,car.route.n-2);s+=4){
    spotOf(car,s,spot)
-   for(const o of cars)if(o!==car&&o.live&&o.v<1.5&&abs(o.y-spot.y)<3&&(o.x-spot.x)**2+(o.z-spot.z)**2<9)return true
+   for(const o of cars)if(o!==car&&o.live&&o.v<1.5&&abs(o.y-spot.y)<3){
+    // The nearest place along it: the tail of a bus may stand in the junction.
+    const ex=spot.x-o.x,ez=spot.z-o.z,h=max(0,o.L/2-2.6),u=clamp(ex*o.dx+ez*o.dz,-h,h)
+    if((ex-u*o.dx)**2+(ez-u*o.dz)**2<9)return true
+   }
   }
   return false
  }
@@ -407,7 +430,8 @@ vec3 turnWheel(vec3 p,vec3 o){
   }
   if(clock<car.pass||abs(car.side-car.shift)>.3)return
   const slow=lead<max(3,car.route.v[floor(car.s)]*car.mood*.72)&&gap<(dead?55:18+car.v*1.6)
-  if(!slow||red&&!dead){
+  // A bus stays in its lane unless something has broken down there.
+  if(!slow||red&&!dead||car.kind.bus&&!dead){
    // Now and then back to the own lane.
    if(car.side&&!slow&&clock>car.pass+9&&clearBeside(car,0)){car.side=0;car.pass=clock+6}
    return
@@ -583,7 +607,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    const turned=wrap(car.yaw-atan2(-r.dx[s],-r.dz[s]))
    if(best<1.3&&abs(turned)<.3){
     car.s=s;car.crashed=false;car.v=0;car.stuck=0
-    spotOf(car,s,spot)
+    seat(car,s,spot)
     car.errX=car.x-spot.x;car.errZ=car.z-spot.z;car.errYaw=turned
    }
   }
@@ -610,14 +634,14 @@ vec3 turnWheel(vec3 p,vec3 o){
   if(car.v<.05)car.slip=0
   car.shift+=car.slip*dt
   if(!car.side&&abs(car.shift)<.02&&abs(car.slip)<.02)car.shift=car.slip=0
-  spotOf(car,car.s,car)
+  seat(car,car.s,car)
   if(car.errX||car.errZ||car.errYaw){
    const k=Math.exp(-step*.22)
    car.errX*=k;car.errZ*=k;car.errYaw*=k
    if(abs(car.errX)+abs(car.errZ)+abs(car.errYaw)<.01)car.errX=car.errZ=car.errYaw=0
    car.x+=car.errX;car.z+=car.errZ
   }
-  car.yaw=atan2(-car.dx,-car.dz)+car.errYaw-atan2(car.slip,max(3,car.v))
+  car.yaw=atan2(-car.dx,-car.dz)+car.errYaw-(car.kind.bus?0:atan2(car.slip,max(3,car.v)))
   car.dx=-Math.sin(car.yaw);car.dz=-Math.cos(car.yaw)
   car.spin=(car.spin-step/car.kind.r)%(2*PI)
   const i=clamp(floor(car.s),0,r.n-1),j=min(r.n-1,i+4),bend=wrap(atan2(-r.dx[j],-r.dz[j])-atan2(-r.dx[i],-r.dz[i]))/4
@@ -668,7 +692,7 @@ vec3 turnWheel(vec3 p,vec3 o){
   const flash=clock*1.45%1<.55?1:0
   for(const car of cars){
    if(!car.live)continue
-   const d=hypot(car.x-player.x,car.z-player.z),seen=eye?hypot(car.x-eye.x,car.y-eye.y,car.z-eye.z):d,k=car.kind,m=k.meshes[version(seen)],i=m.count++,r=car.route,[,,signs,rolling]=m.moving
+   const d=hypot(car.x-player.x,car.z-player.z),seen=eye?hypot(car.x-eye.x,car.y-eye.y,car.z-eye.z):d,k=car.kind,m=k.meshes[version(k.bus?seen*.55:seen)],i=m.count++,r=car.route,[,,signs,rolling]=m.moving
    if(car.crashed)turn.setFromAxisAngle(up.set(0,1,0),car.yaw)
    else attitude(car)
    centre.set(car.x,car.y,car.z)
@@ -737,7 +761,7 @@ vec3 turnWheel(vec3 p,vec3 o){
   up.crossVectors(along,across).normalize();across.crossVectors(up,along)
   car.lie.setFromRotationMatrix(basis.makeBasis(across,up,along))
  }
- const SIGHT=small?120:180,common=kinds.filter(k=>k.id!=='agera'),sum=common.reduce((s,k)=>s+k.share,0)
+ const SIGHT=small?120:180,common=kinds.filter(k=>k.id!=='agera'&&!k.bus),sum=common.reduce((s,k)=>s+k.share,0)
  for(const place of tashkentParkedPlaces({roads,terrain,buildings,random,small})){
   let r=random()*sum
   const kind=common.find(k=>(r-=k.share)<0)??common[0]

@@ -79,5 +79,6 @@ Malibu massasi, ayrim uzatma nisbatlari, moment egri chiziqlari, og‘irlik mark
 
 - [2021 Chevrolet Malibu 2LZ Premier](https://sketchfab.com/3d-models/2021-chevrolet-malibu-2lz-premier-c1e8e127ce114b14a166e93100642424) by twr422, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [2020 Mercedes-Benz G-Class AMG G 63](https://sketchfab.com/3d-models/2020-mercedes-benz-g-class-amg-g-63-64db1862be754722bbf4f23695bf06a5) and [2024 Koenigsegg Chimera](https://sketchfab.com/3d-models/2024-koenigsegg-chimera-0ddda2cb52254fc29fe3c6b0a1181f24) by Ddiaz Design. Adapted assets under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- The green Mercedes-Benz Conecto city bus in the traffic is our own model, built by `tashkent-bus.js` from photographs.
 
 Adaptations include geometry extraction, texture compression, movable steering and wheel groups, and live mirror surfaces. With Node, three@0.160.0 and sharp installed, rebuild using `node pack-cars.cjs malibu <source.glb>` or `node pack-cars.cjs g63 <source.glb>`.
