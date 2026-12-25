@@ -4,13 +4,14 @@ function setupPaint(T,car,profile,camera){
  const id=Object.keys(profiles).find(k=>profiles[k]===profile)
  const key='neon.paint.'+id
  const picker=find('picker'),trigger=find('carsButton')
+ const thumb=code=>code+(code==='cobalt'||code==='gentra'?'-thumb.png':'-thumb.webp')
  const picture=document.createElement('img')
- picture.src=id+'-thumb.webp'
+ picture.src=thumb(id)
  picture.alt=profile.name
  trigger.prepend(picture)
  for(const [code,p] of Object.entries(profiles)){
   const item=document.createElement('button')
-  item.innerHTML='<img alt="" src="'+code+'-thumb.webp"><span>'+p.name+'<small>'+p.drive+' · '+Math.round(p.kW*1.341)+' hp</small></span>'
+  item.innerHTML='<img alt="" src="'+thumb(code)+'"><span>'+p.name+'<small>'+p.drive+' · '+Math.round(p.kW*1.341)+' hp</small></span>'
   item.setAttribute('aria-pressed',String(code===id))
   item.onclick=()=>{
    if(!camera.available())return

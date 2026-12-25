@@ -165,6 +165,8 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
    for(const j of joints)if(j.i===i)marks.push({s:even.length-1,end:j.end})
   }
   const n=even.length,out={n,x:new Float32Array(n),y:new Float32Array(n),z:new Float32Array(n),dx:new Float32Array(n),dz:new Float32Array(n),v:new Float32Array(n),rank:new Float32Array(n),turn:new Int8Array(n),left:new Float32Array(n),right:new Float32Array(n),stops:[],road:even.map(q=>q.id),at:even.map(q=>q.s)}
+  // Metres from the path to the kerb on the right.
+  const kerb=out.kerb=new Float32Array(n)
   even.forEach((q,i)=>{
    const a=even[max(0,i-1)],b=even[min(n-1,i+1)],l=hypot(b.x-a.x,b.z-a.z)||1
    out.x[i]=q.x;out.z[i]=q.z;out.dx[i]=(b.x-a.x)/l;out.dz[i]=(b.z-a.z)/l
@@ -173,7 +175,7 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
    out.rank[i]=1+q.w/100
    // Room for changing lanes, to either side of the path.
    const line=lines.get(q.id),l0=line[clamp(q.s,0,line.length-1)],o=(q.x-l0.x)*-l0.dz+(q.z-l0.z)*l0.dx
-   out.right[i]=max(0,q.w/2-1.5-o);out.left[i]=max(0,min(q.w/2-1.5,l0.room)+o)
+   kerb[i]=q.w/2-o;out.right[i]=max(0,q.w/2-1.5-o);out.left[i]=max(0,min(q.w/2-1.5,l0.room)+o)
   })
   for(let i=0;i<n;i++){
    const a=max(0,i-3),b=min(n-1,i+3),bend=abs(wrap(atan2(out.dz[b],out.dx[b])-atan2(out.dz[a],out.dx[a])))/(b-a)
@@ -189,6 +191,17 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
    if(abs(bend)>.12)for(let i=max(0,s-45);i<=min(n-1,s+10);i++)out.turn[i]=bend>0?1:-1
   }
   for(const l of lights)for(let i=1;i<n;i++)if(out.road[i]===l.id&&out.road[i-1]===l.id&&out.at[i-1]<l.s&&out.at[i]>=l.s){out.stops.push({s:i,phase:l.phase});break}
+  // Bus stops on the way. side: how far right of the path a bus stands there, a step from the kerb.
+  // from: past the last junction and the last narrow place before it, where the bus may start to move over.
+  out.halts=[]
+  for(const h of tashkentStreets.halts??[])for(let i=70;i<n-40;i++)if(out.road[i]===h.id&&out.road[i-1]===h.id&&out.at[i-1]<h.s&&out.at[i]>=h.s){
+   const side=kerb[i]-1.65
+   let open=i
+   while(open>i-240&&open>0&&kerb[open]-1.6>=side-.1)open--
+   if(side>-.5&&side<9)out.halts.push({s:i,side,from:max(open,...marks.filter(m=>m.s<i+6).map(m=>m.s+14))})
+   break
+  }
+  out.halts.sort((a,b)=>a.s-b.s)
   return out
  }
  const routes=[],entries=[...lines].filter(([,line])=>rim(line[0])).map(([id])=>id)
@@ -226,7 +239,7 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
   return g
  }
  // Everyday cars are seen more often than a supercar. A car not named here gets an ordinary share.
- const shares={malibu:1,g63:.6,agera:.22}
+ const shares={cobalt:1.5,gentra:1.2,malibu:1,g63:.6,agera:.22}
  const kinds=Object.entries(trafficCars).map(([id,c])=>({id,share:shares[id]??.6,mass:c.mass,W:min(c.size[0],2.02),H:c.size[1],L:c.size[2],r:c.axles[0][1],base:abs(c.axles[1][2]-c.axles[0][2]),
   // Strong cars are driven a little more eagerly.
   eager:clamp((profiles[id]?.kW??100)/c.mass*2-.15,0,1),shapes:c.levels.map(l=>geometry(l,c.axles,c.size[0]/2))}))
@@ -326,9 +339,9 @@ vec3 turnWheel(vec3 p,vec3 o){
   return o
  }
  // The same for a car: beside the path while it changes lanes, and never quite in the middle.
- const spotOf=(car,s,o)=>{
+ const spotOf=(car,s,o,shift=car.shift+(car.side-car.shift)*smooth((s-car.s)/max(9,car.v*2.4)))=>{
   sample(car.route,s,o)
-  const off=car.shift+(car.side-car.shift)*smooth((s-car.s)/max(9,car.v*2.4))+.16*sin(s*.023+car.mark)+.07*sin(s*.061+car.mark*3)
+  const off=shift+.16*sin(s*.023+car.mark)+.07*sin(s*.061+car.mark*3)
   o.x-=o.dz*off;o.z+=o.dx*off
   return o
  }
@@ -337,7 +350,9 @@ vec3 turnWheel(vec3 p,vec3 o){
  const seat=(car,s,o)=>{
   const k=car.kind
   if(!k.bus)return spotOf(car,s,o)
-  spotOf(car,s+k.front,fore);spotOf(car,s-k.rear,aft)
+  // Changing lanes it points where it is going.
+  const lean=car.slip/max(3,car.v)
+  spotOf(car,s+k.front,fore,car.shift+lean*k.front);spotOf(car,s-k.rear,aft,car.shift-lean*k.rear)
   const x=fore.x-aft.x,z=fore.z-aft.z,l=hypot(x,z)
   if(l<1)return spotOf(car,s,o)
   o.dx=x/l;o.dz=z/l;o.x=aft.x+o.dx*k.rear;o.z=aft.z+o.dz*k.rear;o.y=aft.y+(fore.y-aft.y)*k.rear/k.base
@@ -358,7 +373,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    const k=pick(kinds)
    if(cars.some(c=>c.live&&c!==car&&abs(c.y-spot.y)<3&&hypot(c.x-spot.x,c.z-spot.z)<(c.kind.L+k.L)/2+9))continue
    Object.assign(car,{live:true,kind:k,route:r,s,L:k.L,W:k.W,mood:.84+random()*.2+.12*k.eager,gap:.95+random()*.75-.2*k.eager,pull:1.3+random()*.7+1.1*k.eager,delay:.25+random()*.9,ready:0,caught:false,push:0,side:0,shift:0,slip:0,pass:random()*2,dive:0,diveV:0,lean:0,leanV:0,crashed:false,rest:0,wait:0,stuck:0,spin:0,steer:0,brake:0,force:0,errX:0,errZ:0,errYaw:0,yaw:undefined,age:first?9:0,mark:random()*10})
-   if(k.bus)Object.assign(car,{v:0,mood:.68+random()*.1,gap:1.3+random()*.4,pull:.95+random()*.3})
+   if(k.bus)Object.assign(car,{v:0,until:0,leaving:false,halt:r.halts.findIndex(h=>h.s>s+70),mood:.68+random()*.1,gap:1.3+random()*.4,pull:.95+random()*.3})
    Object.assign(car,seat(car,s,spot))
    // Not faster than a queue right ahead allows.
    car.v=min(r.v[floor(s)]*car.mood,...cars.filter(c=>c.live&&c!==car&&hypot(c.x-spot.x,c.z-spot.z)<45).map(c=>c.v+3),14)
@@ -442,6 +457,45 @@ vec3 turnWheel(vec3 p,vec3 o){
   for(const side of random()<.7?[car.side-LANE,car.side+LANE]:[car.side+LANE,car.side-LANE])
    if((abs(side)<.1||room(car,side))&&clearBeside(car,side)){car.side=abs(side)<.1?0:side;car.pass=clock+5+random()*5;return}
  }
+ // Does the road stay wide enough for a bus that far to the right?
+ const wide=(car,side)=>{
+  for(let i=floor(car.s),end=min(i+30,car.route.n);i<end;i+=3)if(car.route.kerb[i]-1.5<side)return false
+  return true
+ }
+ // A bus changes lanes one by one, when there is room.
+ function sidle(car,to){
+  const way=to-car.side,step=clamp(way,-LANE,LANE)
+  if(abs(way)<.02||abs(car.side-car.shift)>.3)return
+  if(abs(step)<1.4||clearBeside(car,car.side+step)&&(step<0||wide(car,car.side+step)))car.side+=step
+ }
+ // The bus and its next stop: over to the kerb, stand there for a while, back into the traffic.
+ // Returns the acceleration it may have, or null when no stop is near.
+ function serve(car,look){
+  const h=car.route.halts[car.halt]
+  if(!h)return null
+  const gap=h.s+4.5-car.s-car.L/2,next=()=>{car.halt++;car.until=0;car.leaving=false}
+  if(gap>240)return null
+  if(!car.until){
+   const aside=h.side-car.shift>1.8
+   // It could not get over in time, or it was pushed past the stop.
+   if(gap<-4||gap<16&&aside){next();return null}
+   if(car.s>=h.from)sidle(car,h.side)
+   else if(gap>look)return null
+   // Still in the wrong lane: slower, to have time for a gap.
+   if(aside)return gap<look?follow(car,gap+10,2.5):Infinity
+   if(gap>2.5||car.v>.1)return gap<look?follow(car,max(.3,gap+1.6),0):Infinity
+   car.until=clock+9+random()*7
+  }
+  car.stuck=0
+  if(clock<car.until)return -3
+  // Out again: the indicator first, then as soon as the lane beside is free.
+  car.leaving=true
+  if(clock<car.until+1.5)return -3
+  const back=max(0,car.side-LANE)
+  if(car.side-back>1.4&&!clearBeside(car,back)&&clock<car.until+10)return -3
+  next();car.side=back
+  return Infinity
+ }
  // One decision: the acceleration until the next one.
  function decide(car){
   const {route:r,v}=car,look=clamp(v*3+14,18,80),count=min(reach,Math.ceil(look/2.5))
@@ -517,9 +571,13 @@ vec3 turnWheel(vec3 p,vec3 o){
     if(hypot(player.x+player.vx*t-p.x,player.z+player.vz*t-p.z)<(car.W+player.W)/2+.5){hold(max(.3,p.d-car.L/2-1.5),max(0,player.vx*p.dx+player.vz*p.dz));break}
    }
   }
+  const stop=car.kind.bus?serve(car,look):null
+  if(stop!==null){force=min(force,stop);if(stop<0&&car.v<1)held=true}
   car.held=held
   car.force=clamp(force,-8.5,car.pull)
-  steerLane(car,close,speed,red,dead)
+  if(stop!==null)return
+  if(car.kind.bus&&car.side&&!dead&&room(car,car.side))sidle(car,0)
+  else steerLane(car,close,speed,red,dead)
  }
 
  // --- Bodies in the physics world of the player's car, for those close to it. The wheels of the
@@ -648,8 +706,10 @@ vec3 turnWheel(vec3 p,vec3 o){
   const step=(before+car.v)/2*dt
   car.s+=step
   // Sideways only as fast as the car rolls.
-  const aim=clamp((car.side-car.shift)*1.05,-min(1.5,car.v*.45),min(1.5,car.v*.45))
+  const most=car.kind.bus?min(1.1,car.v*.16):min(1.5,car.v*.45),aim=clamp((car.side-car.shift)*1.05,-most,most)
   car.slip+=(aim-car.slip)*min(1,dt*3.2)
+  // Braking hard, a bus stops moving sideways as well.
+  if(car.kind.bus)car.slip=clamp(car.slip,-most,most)
   if(car.v<.05)car.slip=0
   car.shift+=car.slip*dt
   if(!car.side&&abs(car.shift)<.02&&abs(car.slip)<.02)car.shift=car.slip=0
@@ -720,7 +780,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    const shown=min(1,car.age/1.2,car.crashed?1:max(0,min(car.s-3,r.n-4-car.s)/22),max(0,(FAR-d)/25))
    const slowing=!car.crashed&&(car.push<-.9||car.v<.2)
    car.brake+=((slowing?1:0)-car.brake)*min(1,dt*14)
-   const change=car.side-car.shift,way=car.crashed?0:abs(change)>.5?change:r.turn[clamp(floor(car.s),0,r.n-1)]
+   const change=car.side-car.shift,way=car.crashed?0:car.leaving?-1:abs(change)>.5?change:r.turn[clamp(floor(car.s),0,r.n-1)]
    signs.setXYZW(i,car.brake,car.crashed||way<0?flash:0,car.crashed||way>0?flash:0,shown)
    rolling.setXYZW(i,car.spin,car.steer,car.dive,car.lean)
    centre.y+=.035

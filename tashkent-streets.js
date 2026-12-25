@@ -790,5 +790,7 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  }
  b.finish()
  if(typeof tashkentStreetDebug!=='undefined')tashkentStreetDebug.push(...all.map(t=>[t.x,t.z,t.r]))
+ // Where the buses stop: tashkent-traffic.js.
+ tashkentStreets.halts=stops.map(({x,z,id,s})=>({x,z,id,s}))
  return {signals:posts.filter(p=>p.pole).length,stops:stops.length,trees:all.length}
 }

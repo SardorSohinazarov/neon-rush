@@ -4,7 +4,7 @@ const game=read('game')
 const src=['tashkent.data','tashkent-terrain','tashkent-kerb','tashkent-asphalt','tashkent-roughness','cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
 const motion=game.slice(game.indexOf('const physicsStep='),game.indexOf('const rig='))
 const advance=game.slice(game.indexOf(' accumulator+=dt'),game.indexOf(' collisionEffects(dt)',game.indexOf(' accumulator+=dt')))
-for(const id of ['agera','malibu','g63'])vm.runInNewContext(src+'\n'+motion+'\nfunction advanceFrame(dt){'+advance+'\n}\n'+game.slice(game.indexOf('function press(e)'),game.indexOf('function release(code)'))+'\n'+run.toString().replace('function run(){','').trim().slice(0,-1),{T,THREE:T,id,console,assert:require('node:assert')})
+for(const id of ['gentra','cobalt','agera','malibu','g63'])vm.runInNewContext(src+'\n'+motion+'\nfunction advanceFrame(dt){'+advance+'\n}\n'+game.slice(game.indexOf('function press(e)'),game.indexOf('function release(code)'))+'\n'+run.toString().replace('function run(){','').trim().slice(0,-1),{T,THREE:T,id,console,assert:require('node:assert')})
 function run(){
  const repairs=[],parked=false,reshape=value=>repairs.push(value)
  const profile=profiles[id]
@@ -16,7 +16,7 @@ function run(){
  const wheels=[]
  for(const s of [-1,1])for(const d of [-1,1]){
   const pivot=new T.Group()
-  pivot.position.set(s*.865,0,d*profile.wheelbase/2)
+  pivot.position.set(s*profile.halfTrack,0,d*profile.wheelbase/2)
   wheels.push({pivot,wheel:new T.Group(),radius:d<0?profile.frontRadius:profile.rearRadius})
  }
  const engine=new Powertrain(profile)
@@ -28,7 +28,7 @@ function run(){
   engine.reset()
   v=yaw=steer=slip=lateral=0
   keys.add('KeyW')
-  for(let i=0;i<720;i++){
+  for(let i=0;i<(profile.kW===78?960:720);i++){
    hills.step(1/120)
    const gap=hills.chassis.position.y-hills.height-terrain.elevation(x,z)
    assert(Math.abs(gap)<.12,'Suspension gap '+gap)
@@ -172,15 +172,15 @@ function run(){
  for(const speed of (id==='agera'?[100,200]:[100])){
   reset();keys.add('KeyW')
   let i=0
-  while(v*3.6<speed&&i<1500){step(1);i++}
+  while(v*3.6<speed&&i<2000){step(1);i++}
   const start=z
   keys.clear();keys.add('KeyS')
   let j=0
   while(v>.1&&j<900){step(1);j++}
   console.log(speed,i/120,start-z,(i+j)/120)
-  assert(i<1500&&j<900)
+  assert(i<2000&&j<900)
   if(speed===100){
-   const target={agera:3,malibu:7,g63:4.6}[id]
+   const target={gentra:13.1,cobalt:12.6,agera:3,malibu:7,g63:4.6}[id]
    assert(Math.abs(i/120-target)<.6)
   }
   if(speed===100&&id==='agera')assert(Math.abs(start-z-30.5)<1)
