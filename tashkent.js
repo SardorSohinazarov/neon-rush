@@ -345,7 +345,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    if(covered(X,Z,id,.7)||X<x0+2||X>x1-2||Z<z0+2||Z>z1-2)return
    const q=zone(X,Z)
    if(q&&(q.open||road.deep&q.bit))return
-   if(lamps.some(l=>Math.hypot(l.X-X,l.Z-Z)<14))return
+   if(tashkentMetro.near(X,Z,.4)||lamps.some(l=>Math.hypot(l.X-X,l.Z-Z)<14))return
    const y=surface(X,Z)
    const box={x:X,z:Z,y:y+4.5,w:.3,h:9,d:.3}
    lamps.push({X,Z,y,angle:Math.atan2(dx,dz),loose:tashkentLoose.item('lamp',{x:X,y,z:Z,h:9,r:.12},box)})
@@ -367,7 +367,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
 
  // Detailed buildings, sharing one facade texture.
  const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
- for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentUTower,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
+ for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentMetro,buildTashkentStreets,buildTashkentSaroy,buildTashkentUTower,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
  tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
  const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
  kit.finish()
