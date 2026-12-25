@@ -174,17 +174,14 @@ const puffs=Array.from({length:80},()=>{
  return p
 })
 let audio,volume,whine
-let motor,tone,exhaust,engineGain,muted=false
+let muted=false
+const engineSound=createEngineSound(profile)
 function updateEngine(dt,t){
- const rpm=engine.rpm+Math.sin(t*13)*15
- const rev=rpm/engine.redline,load=engine.limit?0:engine.throttle
  readout.textContent=(engine.gear?(engine.manual?'M':'D')+engine.gear:'R')+'  ·  '+Math.round(engine.rpm/10)*10+' RPM'
  if(!audio)return
- motor.frequency.setTargetAtTime(rpm/120,t,.03)
- tone.frequency.setTargetAtTime((420+rev*2500+load*1050+engine.boost*650)*(inside?.62:1),t,.06)
- exhaust.gain.setTargetAtTime(.07+load*.17+rev*.12,t,.06)
- const level=(.046+rev*.08+load*.125)*(1-.55*engine.shift/profile.shiftTime)
- engineGain.gain.setTargetAtTime(muted?0:level,t,.045)
+ // Under cover of an underpass the sound comes back from the walls.
+ const hole=terrain.zone(x,z),covered=!!hole&&!hole.open&&vehicle.chassis.position.y<terrain.surface(x,z)-3
+ engineSound.update(engine,{inside,covered,muted})
 }
 function startSound(){
  if(audio){if(audio.state==='suspended')audio.resume();return}
@@ -209,20 +206,8 @@ function startSound(){
   if(q===24)whine=filter.frequency
   noise.connect(filter).connect(mix).connect(volume)
  }
- // Four V8 firing pulses per revolution at the eighth harmonic.
- motor=audio.createOscillator()
- const harmonics=new Float32Array(41)
- for(const [n,a] of [[1,.06],[2,.22],[3,.09],[4,.56],[6,.24],[8,1],[10,.16],[12,.38],[16,.54],[20,.21],[24,.28],[32,.15],[40,.09]])harmonics[Math.max(1,Math.round(n*profile.cylinders/8))]+=a
- motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics))
- motor.frequency.value=8
- tone=audio.createBiquadFilter()
- tone.type='lowpass'
- exhaust=audio.createGain()
- engineGain=audio.createGain()
- engineGain.gain.value=0
- noise.connect(exhaust).connect(tone)
- motor.connect(tone).connect(engineGain).connect(audio.destination)
- motor.start()
+ engineSound.start(audio,noise.buffer)
+ volume.connect(engineSound.room)
  noise.start()
 }
 function effects(dt){
@@ -404,9 +389,10 @@ ignition.onclick=()=>{
  if(engineRunning){
   muted=false
   startSound()
+  engineSound.ignite()
   if(audio)updateEngine(0,audio.currentTime)
- }else if(engineGain){
-  engineGain.gain.setTargetAtTime(0,audio.currentTime,.035)
+ }else{
+  engineSound.silence(.09)
  }
 }
 window.addEventListener('focus',()=>{
@@ -595,7 +581,7 @@ onblur=()=>{
  muted=true
  if(audio){
   volume.gain.setTargetAtTime(0,audio.currentTime,.02)
-  engineGain.gain.setTargetAtTime(0,audio.currentTime,.02)
+  engineSound.silence()
  }
 }
 const held=(a,b)=>Number(keys.has(a)||keys.has(b))
