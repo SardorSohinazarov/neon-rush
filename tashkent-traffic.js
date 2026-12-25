@@ -566,9 +566,26 @@ vec3 turnWheel(vec3 p,vec3 o){
   b.angularVelocity.set(0,0,0)
   b.aabbNeedsUpdate=true
  }
- const within=(x,z,y)=>buildings.some(b=>{
-  if(b.overhead&&!b.parapet)return false
-  const u=x-b.x,w=z-b.z,h=b.y??b.h/2,reach=((b.w??22)+(b.d??22))/2+1
+ // Walls by squares of 16 m: a car that was hit asks several times a frame, and there are ten
+ // thousand of them. Made at the first crash, when the whole city stands.
+ const SQUARE=16,square=(x,z)=>floor(x/SQUARE)*4096+floor(z/SQUARE),none=[],reachOf=b=>((b.w??22)+(b.d??22))/2+1
+ let walls=null
+ function wallsAt(x,z){
+  if(!walls){
+   walls=new Map()
+   for(const b of buildings){
+    if(b.overhead&&!b.parapet)continue
+    const r=reachOf(b)
+    for(let i=floor((b.x-r)/SQUARE);i<=floor((b.x+r)/SQUARE);i++)for(let j=floor((b.z-r)/SQUARE);j<=floor((b.z+r)/SQUARE);j++){
+     const k=i*4096+j
+     if(walls.has(k))walls.get(k).push(b);else walls.set(k,[b])
+    }
+   }
+  }
+  return walls.get(square(x,z))??none
+ }
+ const within=(x,z,y)=>wallsAt(x,z).some(b=>{
+  const u=x-b.x,w=z-b.z,h=b.y??b.h/2,reach=reachOf(b)
   if(abs(u)>reach||abs(w)>reach||y+1<h-b.h/2||y+.3>h+b.h/2)return false
   const c=cos(b.angle||0),s=sin(b.angle||0)
   return abs(u*c-w*s)<(b.w??22)/2+.7&&abs(u*s+w*c)<(b.d??22)/2+.7
@@ -769,7 +786,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    v:0,side:0,shift:0,slip:0,spin:random()*6,push:0,force:0,dive:0,diveV:0,lean:0,leanV:0,rest:0,blow:0,stuck:0,crashed:false,body:null}
   lay(car);parked.push(car)
  }
- for(const k of common)k.still=layer(k.shapes.map(g=>g.clone()),max(1,parked.filter(c=>c.kind===k).length))
+ for(const k of common)k.still=layer(k.shapes.map(g=>{const own=new T.BufferGeometry().setIndex(g.index);for(const [name,a] of Object.entries(g.attributes))own.setAttribute(name,a);return own}),max(1,parked.filter(c=>c.kind===k).length))
  const dark=new T.InstancedBufferAttribute(new Float32Array(max(1,parked.length)),1).setUsage(T.DynamicDrawUsage)
  const under=new T.InstancedMesh(shade.geometry.clone().setAttribute('strength',dark),shade.material,max(1,parked.length))
  under.instanceMatrix.setUsage(T.DynamicDrawUsage)
