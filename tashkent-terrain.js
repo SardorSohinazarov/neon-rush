@@ -54,6 +54,9 @@ function createTashkentTerrain(limit){
  // Centre line of each underpass as [x,z,half width]. It descends from its first
  // point to the portal and runs under cover from there to the edge of the map.
  const deepest=6.6,roof=.9,bench=10
+ // Streets lie this much lower than the ground around them; tashkent.js sets raise, the height of a
+ // place above the street. `surface` and `under` are the ground around.
+ const kerb=.11
  // Portals sit on the 6 m spacing of the cover slabs.
  const corridors=[
   {bit:1,portal:186,axis:[[-460.4,-335,16.7],[-446,-521,16.7],[-437.5,-607,16.7],[-432,-640,19.5],[-427,-662,24],[-423,-684,28]]},
@@ -100,16 +103,16 @@ function createTashkentTerrain(limit){
  }
  let car=null
  function elevation(x,z){
-  const y=surface(x,z),l=locate(x,z)
-  if(!l||l.d>=l.half)return y
-  return l.s<l.c.portal||car&&car.position.y<y-3?y-depth(l):y
+  const y=surface(x,z)-kerb,l=locate(x,z)
+  if(!l||l.d>=l.half)return y+api.raise(x,z)
+  return l.s<l.c.portal||car&&car.position.y<y-3?y-depth(l)+api.raise(x,z,-Infinity):y+api.raise(x,z)
  }
 
  // Physics ground: the street level with the underpasses cut out. The cut is one
  // cell wider than the road; solid benches carry the street up to the edge.
  const data=street.map((row,i)=>Array.from(row,(y,j)=>{
   const l=locate(-limit+i*step,limit-j*step)
-  return l&&l.d<l.half+step*1.42?y-depth(l):y
+  return (l&&l.d<l.half+step*1.42?y-depth(l):y)-kerb
  }))
  const solids=[]
  const up=new THREE.Vector3(),along=new THREE.Vector3(),across=new THREE.Vector3(),basis=new THREE.Matrix4()
@@ -132,12 +135,12 @@ function createTashkentTerrain(limit){
   // Longer blocks where the underpass bends, or wedges would open between them.
   const a=c.point(max(0,s-6)),b=c.point(s+6),turn=abs(a.dx*b.dz-a.dz*b.dx),reach=6.4+turn*(p.half+bench)
   for(const side of [-1,1]){
-   solid(c,s,side*(p.half+bench/2),bench,depth(l)+2,reach,0,{surface:true})
+   solid(c,s,side*(p.half+bench/2),bench,depth(l)+2,reach,-kerb,{surface:true})
    if(!covered&&s>4)solid(c,s,side*(p.half+.2),.4,.9,6.2,.9,{parapet:true})
   }
   if(covered){
    const parts=Math.ceil(2*p.half/8),w=2*p.half/parts
-   for(let i=0;i<parts;i++)solid(c,s,-p.half+w*(i+.5),w+.05,roof,reach,0,{surface:true})
+   for(let i=0;i<parts;i++)solid(c,s,-p.half+w*(i+.5),w+.05,roof,reach,-kerb,{surface:true})
   }
  }
  for(const c of corridors){
@@ -148,5 +151,8 @@ function createTashkentTerrain(limit){
   while(max(abs(c.point(s).x),abs(c.point(s).z))>limit-4)s--
   solid(c,s,0,2*c.point(s).half,deepest-roof+.4,.8,-roof,{parapet:true})
  }
- return {street,data,step,elevation,surface,under,zone,corridors,depth,solids,roof,bench,follow(body){car=body}}
+ // Level of traffic: bits as for under.
+ const road=(x,z,bits=0)=>bits?under(x,z,bits)-kerb:surface(x,z)-kerb+api.raise(x,z)
+ const api={street,data,step,elevation,surface,under,zone,corridors,depth,solids,roof,bench,kerb,road,raise:()=>0,follow(body){car=body}}
+ return api
 }

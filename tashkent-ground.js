@@ -5,7 +5,8 @@
 // Where grass grows between the buildings is a guess from the distance to walks, driveways and walls:
 // on satellite pictures the yards of Tashkent are pale paving and dust, and the green is tree crowns.
 const tashkentGround={
- map:{value:null},wide:{value:null},reach:700,limit:1400,edge:660,
+ // streets: where the lower streets are, see tashkent-kerb.js.
+ streets:{value:null},map:{value:null},wide:{value:null},reach:700,limit:1400,edge:660,
  // Haze that begins outside the map and hides where the surroundings end, whatever the camera height.
  hazeCode(s){
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vGround;')
@@ -21,8 +22,12 @@ const tashkentGround={
   material.customProgramCacheKey=()=>'around'
   return material
  },
- // kind: soil, lawn or hard (asphalt, paving, kerbs).
- look(material,kind){
+ // kind: soil, lawn or hard (asphalt, paving, kerbs). level: high leaves the streets out, deep the
+ // streets in the underpasses, road nothing.
+ look(material,kind,level='high'){
+  const leave=level==='road'?'':`
+ {float away=texture2D(streetMap,vGround/1320.+.5).${level==='deep'?'g':'r'};
+ if(max(abs(vGround.x),abs(vGround.y))<659.&&(away-.5)*4.<${tashkentKerb.cut})discard;}`
   const paint={
    // Texture detail shifts the border between grass and earth, so it is frayed.
    soil:`float grain=sampledDiffuseColor.r;
@@ -32,10 +37,11 @@ const tashkentGround={
    hard:'diffuseColor.rgb*=.86+.28*city.b;'
   }[kind]
   material.onBeforeCompile=s=>{
-   s.uniforms.cityMap=this.map;s.uniforms.wideMap=this.wide
+   s.uniforms.cityMap=this.map;s.uniforms.wideMap=this.wide;s.uniforms.streetMap=this.streets
    this.hazeCode(s)
-   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D cityMap,wideMap;vec4 city;')
-    .replace('#include <color_fragment>',`#include <color_fragment>
+   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D cityMap,wideMap,streetMap;vec4 city;')
+    .replace('#include <color_fragment>',`${leave}
+#include <color_fragment>
  city=texture2D(cityMap,vGround/${2*this.reach}.+.5);
  {float m=max(abs(vGround.x),abs(vGround.y));
  vec4 wide=mix(texture2D(wideMap,vGround/${2*this.limit}.+.5),vec4(1.,.48,.5,1.),smoothstep(${this.limit-60}.,${this.limit-5}.,m));
@@ -43,7 +49,7 @@ const tashkentGround={
  ${paint}`)
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directDiffuse*=city.r;reflectedLight.indirectDiffuse*=city.a;')
   }
-  material.customProgramCacheKey=()=>'ground-'+kind
+  material.customProgramCacheKey=()=>'ground-'+kind+'-'+level
   return material
  },
  // Draws the picture. sun points towards the sun; casters are the materials and groups that throw shade.
