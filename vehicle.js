@@ -33,13 +33,14 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   if(b.quaternion)body.quaternion.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)
   body.material=wallMaterial
   body.surface=b.surface
-  return {body,x:b.x,z:b.z,reach:80+Math.hypot(w,d)/2,active:false}
+  return {body,box:b,x:b.x,z:b.z,reach:80+Math.hypot(w,d)/2,active:false,gone:false}
  })
  const centre={x:Infinity,z:Infinity}
  function activate({x,z}){
   if(Math.hypot(x-centre.x,z-centre.z)<20)return
   centre.x=x;centre.z=z
   for(const o of obstacles){
+   if(o.gone)continue
    const near=Math.hypot(x-o.x,z-o.z)<o.reach
    if(near===o.active)continue
    o.active=near
@@ -47,6 +48,10 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
    else world.removeBody(o.body)
   }
  }
+ // Something broke off, or stands again.
+ const obstacleOf=box=>obstacles.find(o=>o.box===box)
+ function drop(box){const o=obstacleOf(box);if(!o)return;o.gone=true;if(o.active)world.removeBody(o.body);o.active=false}
+ function hold(box){const o=obstacleOf(box);if(o){o.gone=false;centre.x=Infinity}}
  for(const s of [-1,1]){
   fixed(s*limit,0,0,.5,40,2*limit+1).material=wallMaterial
   fixed(0,0,s*limit,2*limit+1,40,.5).material=wallMaterial
@@ -129,6 +134,8 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   }
  })
  chassis.addEventListener('collide',e=>{
+  // Rubbish that flies about does not dent the car.
+  if(e.body.collisionFilterGroup===8)return
   const q=e.contact,first=q.bi===chassis
   const speed=Math.abs(q.getImpactVelocityAlongNormal())
   if(speed<1.4 || (hit&&hit.speed>=speed))return
@@ -243,6 +250,7 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
    const rate=chassis.angularVelocity.dot(up)
    chassis.torque.vadd(up.scale(-mass*3.6*rate*(1-slip)),chassis.torque)
   }
+  api.before?.(dt)
   incoming.copy(velocity);throttle=gas
   world.step(dt)
   // Tyre forces are integrated after preStep. Suppress their low-speed kick only
@@ -262,7 +270,8 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   heading=yaw-T.MathUtils.clamp(angle,-.9,.9)
   drifting=engine.burnout||contacts>=2&&Math.abs(lateral)>2.4&&Math.abs(angle)>.17
  }
- return {get wingAngle(){return wingAngle},chassis,step,resetBody,height,offset}
+ const api={get wingAngle(){return wingAngle},chassis,step,resetBody,height,offset,world,drop,hold,before:null}
+ return api
 }
 
 

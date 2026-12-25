@@ -584,11 +584,13 @@ vec3 turnWheel(vec3 p,vec3 o){
   }
   return walls.get(square(x,z))??none
  }
- const within=(x,z,y)=>wallsAt(x,z).some(b=>{
+ const within=(x,z,y,car)=>wallsAt(x,z).some(b=>{
+  if(b.broken)return false
   const u=x-b.x,w=z-b.z,h=b.y??b.h/2,reach=reachOf(b)
   if(abs(u)>reach||abs(w)>reach||y+1<h-b.h/2||y+.3>h+b.h/2)return false
   const c=cos(b.angle||0),s=sin(b.angle||0)
-  return abs(u*c-w*s)<(b.w??22)/2+.7&&abs(u*s+w*c)<(b.d??22)/2+.7
+  if(!(abs(u*c-w*s)<(b.w??22)/2+.7&&abs(u*s+w*c)<(b.d??22)/2+.7))return false
+  return !(b.loose&&tashkentLoose.shove(b.loose,car.kind.mass,car.body.velocity))
  })
  // A car that was hit slides on its tyres until it stands; after a light touch it drives on.
  function slideOn(car,dt){
@@ -603,7 +605,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    const x=b.position.x,z=b.position.z
    // Walls stop it; the body itself only knows other cars.
    const nose=car.L/2-.3,zone=terrain.zone(car.x,car.z),deep=car.y<terrain.surface(car.x,car.z)-1.5
-   const wall=[-nose,0,nose].some(o=>within(x+f*o,z+g*o,car.y)||deep&&!terrain.zone(x+f*o,z+g*o))||!deep&&terrain.zone(x,z)?.open&&!zone?.open||max(abs(x),abs(z))>657
+   const wall=[-nose,0,nose].some(o=>within(x+f*o,z+g*o,car.y,car)||deep&&!terrain.zone(x+f*o,z+g*o))||!deep&&terrain.zone(x,z)?.open&&!zone?.open||max(abs(x),abs(z))>657
    if(wall){w.set(-w.x*.15,0,-w.z*.15);a.set(0,a.y*.4,0);b.position.x=car.x;b.position.z=car.z}
    else{car.x=x;car.z=z}
    car.y=deep||terrain.zone(car.x,car.z)?.open?terrain.road(car.x,car.z,3):terrain.road(car.x,car.z)

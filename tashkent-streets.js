@@ -248,7 +248,13 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  let part
  const facing=o=>atan2(-o.dx,-o.dz)
  function model(name,make){part={position:[],normal:[],colour:[]};make();models[name]={...part,list:[]}}
- const set=(name,x,y,z,yaw,wide=1)=>models[name].list.push([x,y,z,yaw,wide])
+ // loose: the thing in tashkent-loose.js that it is a part of.
+ const set=(name,x,y,z,yaw,wide=1,loose)=>models[name].list.push([x,y,z,yaw,wide,loose])
+ // Something solid that gives way to a hard blow.
+ function weak(kind,box,h){
+  stand(box)
+  return tashkentLoose.item(kind,{x:box.x,y:surface(box.x,box.z),z:box.z,h,r:box.w/2},box)
+ }
  // Tapered pipe between two points.
  function pipe(p,q,r0,r1,c,n=6){
   tone.set(c)
@@ -299,8 +305,8 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  // Lenses glow by a shared clock: [x,y,z,yaw,kind,phase,radius].
  const lenses=[]
  function head(o,x,y,z){
-  set('head',x,y,z,facing(o))
-  for(let i=0;i<3;i++)lenses.push([x-o.dx*.115,y+.32-i*.32,z-o.dz*.115,facing(o),i,o.phase,.115])
+  set('head',x,y,z,facing(o),1,o.loose)
+  for(let i=0;i<3;i++)lenses.push([x-o.dx*.115,y+.32-i*.32,z-o.dz*.115,facing(o),i,o.phase,.115,o.loose])
  }
  for(const o of posts){
   const place=u=>[o.x+o.dx*.8-o.dz*u,o.z+o.dz*.8+o.dx*u]
@@ -312,18 +318,17 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   if(!side)continue
   const [x,z]=place(side),y=surface(x,z),reach=(side>0?1:-1)*max(clamp(o.w*.55+1,3.6,9),abs(side)-o.w/2>4?abs(side)-o.w/2+2:0)
   o.pole=[x,z]
-  set('mast',x,y,z,facing(o));set('arm',x,y,z,facing(o),reach)
+  o.loose=weak('light',{x,z,y:y+3,w:.3,h:6,d:.3},6.5);o.loose.arm=facing(o)
+  set('mast',x,y,z,facing(o),1,o.loose);set('arm',x,y,z,facing(o),reach,o.loose)
   for(const q of abs(reach)>5?[.97,.52]:[.95]){const [X,Z]=place(side-reach*q);head(o,X,y+5.7+.25*q,Z)}
   head(o,x-o.dx*.24,y+3,z-o.dz*.24)
-  stand({x,z,y:y+3,w:.3,h:6,d:.3})
  }
  const bins=[]
  function putBin(x,z,o){
   bins.push([x,z])
   const y=surface(x,z)
   // Its opening looks away from the traffic.
-  set('bin',x,y,z,atan2(-o.dz,o.dx))
-  stand({x,z,y:y+.5,w:.42,h:1,d:.42})
+  set('bin',x,y,z,atan2(-o.dz,o.dx),1,weak('bin',{x,z,y:y+.5,w:.42,h:1,d:.42},1))
  }
 
  // --- Bus stops: light roof on posts, glass back, bench and the blue sign.
@@ -352,7 +357,8 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   const [ax,az]=put(3,2.4)
   sign('map',ax-o.dx*.07,y+1.35,az-o.dz*.07,facing(o),1.1,1.7)
   const [sx,sz]=put(-4.4,.7),sy=surface(sx,sz)
-  set('pole',sx,sy,sz,facing(o));sign('bus',sx-o.dx*.05,sy+2.65,sz-o.dz*.05,facing(o),.62,.93);stand({x:sx,z:sz,y:sy+1.5,w:.12,h:3,d:.12})
+  const flag=weak('sign',{x:sx,z:sz,y:sy+1.5,w:.12,h:3,d:.12},3.2)
+  set('pole',sx,sy,sz,facing(o),1,flag);sign('bus',sx-o.dx*.05,sy+2.65,sz-o.dz*.05,facing(o),.62,.93,flag)
   putBin(...put(-3.7,2.9),{dx:-o.dx,dz:-o.dz})
   kit.solid(buildings,abs(o.dx)>abs(o.dz)?{x:cx-o.dz*.7,z:cz+o.dx*.7,y:y+1.2,w:5.8,h:2.5,d:.3,yaw:atan2(-o.dz,o.dx),parts:3}:{x:cx-o.dz*.7,z:cz+o.dx*.7,y:y+1.2,w:.3,h:2.5,d:5.8,yaw:atan2(o.dx,o.dz),parts:1})
   stand({x:ax,z:az,y:y+1.3,w:.5,h:2.6,d:.5})
@@ -393,7 +399,12 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
    g.font='700 62px Arial,sans-serif';g.fillText(name,0,-85);g.font='600 30px Arial,sans-serif';g.fillText('KO‘CHASI',0,-32);g.restore()
   })
  }
- function sign(name,x,y,z,yaw,w,h){
+ // With `loose` it falls together with its post.
+ function sign(name,x,y,z,yaw,w,h,loose){
+  if(loose)loose.signs.push(b.apart(()=>plate(name,x,y,z,yaw,w,h)))
+  else plate(name,x,y,z,yaw,w,h)
+ }
+ function plate(name,x,y,z,yaw,w,h){
   const at={cross:[0,0,.34,.34],bus:[.36,0,.58,.33],map:[.6,0,.82,.34],n0:[0,.38,1,.51],n1:[0,.53,1,.66],n2:[0,.68,1,.81],n3:[0,.83,1,.96]}[name]
   const l=b.wall(['signs'],1).layer,c=cos(yaw),s=sin(yaw),n=[s,0,c],P=(u,v,lift=0)=>[x+c*u*w/2+n[0]*lift,y+v*h/2,z-s*u*w/2+n[2]*lift]
   if(at){
@@ -419,9 +430,9 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   const X=o.x-o.dz*u,Z=o.z+o.dx*u
   if(outside(X,Z)||covered(X,Z,-1,.3)||covered(X,Z,o.id,room)||onZebra(X,Z,2.2)||hits(X,Z,.3)||pitNear(X,Z,roads[o.id],.8))return false
   const y=surface(X,Z)
-  set('pole',X,y,Z,facing(o))
-  list.forEach((name,i)=>sign(name,X-o.dx*.05,y+2.85-i*.78,Z-o.dz*.05,facing(o),name==='main'?.9:.7,name==='main'?.9:.7))
-  stand({x:X,z:Z,y:y+1.5,w:.12,h:3,d:.12})
+  const loose=weak('sign',{x:X,z:Z,y:y+1.5,w:.12,h:3,d:.12},3.2)
+  set('pole',X,y,Z,facing(o),1,loose)
+  list.forEach((name,i)=>sign(name,X-o.dx*.05,y+2.85-i*.78,Z-o.dz*.05,facing(o),name==='main'?.9:.7,name==='main'?.9:.7,loose))
   return true
  }
  // Name of the street that is crossed, on the pole of the light.
@@ -431,8 +442,8 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   let other=-1
   near(o.x+o.dx*14,o.z+o.dz*14,(s,d,r)=>{const k=s.road?names.findIndex(n=>n.test(s.road.name||'')):-1;if(k>=0&&k!==own&&d<r+12)other=k;return false})
   const [x,z]=o.pole,y=surface(x,z)
-  if(other>=0)sign('n'+other,x-o.dx*.14,y+4.3,z-o.dz*.14,facing(o),1.7,.23)
-  if(own>=0)sign('n'+own,x-o.dz*.14,y+4.62,z+o.dx*.14,atan2(-o.dz,o.dx),1.7,.23)
+  if(other>=0)sign('n'+other,x-o.dx*.14,y+4.3,z-o.dz*.14,facing(o),1.7,.23,o.loose)
+  if(own>=0)sign('n'+own,x-o.dz*.14,y+4.62,z+o.dx*.14,atan2(-o.dz,o.dx),1.7,.23,o.loose)
  }
  // Crossing signs beside the zebras, and along the way the main road and no stopping signs.
  for(const street of streets)roads.forEach((road,id)=>{
@@ -447,7 +458,7 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
    if(on&&!was&&s-last>20){
     last=s
     const light=posts.find(p=>p.id===id&&p.pole&&abs(p.s-s)<16)
-    if(light)sign('cross',light.pole[0]-dx*.14-dz*.5,surface(...light.pole)+3,light.pole[1]-dz*.14+dx*.5,facing({dx,dz}),.7,.7)
+    if(light)sign('cross',light.pole[0]-dx*.14-dz*.5,surface(...light.pole)+3,light.pole[1]-dz*.14+dx*.5,facing({dx,dz}),.7,.7,light.loose)
     else{const q=o(-1);post(q,q.w/2+.7,['cross'],room)}
    }
    was=on
@@ -476,6 +487,7 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   s.uniforms.clock=clock
   // Crowns are lit as round volumes, so both sides of a card share a normal.
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+  tashkentLoose.shader(s)
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float clock;attribute float bark;')
    // The tint of an instance is for its leaves only.
    .replace('#include <color_vertex>','#include <color_vertex>\nif(bark>.5)vColor=color;')
@@ -522,12 +534,12 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  const kinds={
   plane:{h:[10,14.5],r:.3,tones:[0x74984a,0x688c46,0x829f54,0x93a85a,0x5f8342],solid:.5,make:{trunk:{h:.42,r:.02,white:.1},limbs:[[.1,.58,.04],[-.1,.6,.07],[-.05,.56,-.1]],
    masses:[[.02,.84,-.02,.15,.15],[.15,.7,.06,.15,.13],[-.13,.73,.09,.16,.14],[-.09,.62,-.15,.15,.12],[.13,.56,-.12,.13,.1],[-.03,.53,.17,.14,.1],[.05,.68,-.04,.18,.16]],cards:96*few|0,size:.088}},
-  young:{h:[4.5,6.5],r:.27,tones:[0x6b9440,0x5d8638,0x7d9c48],solid:.24,make:{trunk:{h:.45,r:.014,white:.2},
+  young:{h:[4.5,6.5],r:.27,tones:[0x6b9440,0x5d8638,0x7d9c48],solid:.24,loose:'tree',make:{trunk:{h:.45,r:.014,white:.2},
    masses:[[0,.74,0,.22,.23],[.08,.58,.06,.17,.14],[-.09,.6,-.05,.17,.14]],cards:44*few|0,size:.115}},
   pine:{h:[7,10.5],r:.24,tones:[0x4f7a50,0x5b8757,0x446d48],solid:.42,make:{trunk:{h:.5,r:.017,white:.14},needles:true,
    masses:[[0,.3,0,.24,.13],[.03,.47,-.02,.22,.15],[-.03,.63,.02,.18,.15],[0,.78,0,.13,.14],[0,.9,0,.07,.1]],cards:64*few|0,size:.11}}
  }
- kinds.fir={...kinds.pine,h:[2.4,4.2],solid:.3}
+ kinds.fir={...kinds.pine,h:[2.4,4.2],solid:.3,loose:'tree'}
  for(const q of Object.values(kinds))q.geometry=plant(q.make)
  const forest=new Map(),planted=new Map()
  function grow(kind,x,z){
@@ -539,9 +551,10 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   const bed=floor(x/80)+','+floor(z/80)
   if(!forest.has(bed))forest.set(bed,{})
   ;(forest.get(bed)[kind]??=[]).push(t)
-  stand({x,z,y:t.y+1.7,w:q.solid,h:3.6,d:q.solid})
+  const box={x,z,y:t.y+1.7,w:q.solid,h:3.6,d:q.solid}
+  if(q.loose){t.loose=weak(q.loose,box,h);t.loose.crown=r}else stand(box)
  }
- const hedges={position:[],normal:[],uv:[],colour:[],bark:[]}
+ const hedges={position:[],normal:[],uv:[],colour:[],bark:[]},pieces=[]
  // One clipped piece between two points, higher than the kerb.
  function hedge(p,q,h,w){
   const l=hypot(q[0]-p[0],q[1]-p[1]),fx=(q[0]-p[0])/l,fz=(q[1]-p[1])/l,n=[-fz,fx],c=.8+random()*.2,u=random()*.6,v=random()*.02,LEAF=3.6
@@ -550,6 +563,7 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
    const uv=[[u,v],[u+l/LEAF,v],[u+l/LEAF,v+long],[u,v+long]],list=[a,b2,c2,d]
    for(const i of [0,1,2,0,2,3]){hedges.position.push(...list[i]);hedges.normal.push(...m);hedges.uv.push(...uv[i]);hedges.colour.push(.27*c,.42*c,.15*c);hedges.bark.push(0)}
   }
+  pieces.push({p:P(p,0,0),q:P(q,0,0),n,l,h,w,u,v,c})
   face(P(p,1,0),P(q,1,0),P(q,.86,h),P(p,.86,h),[n[0],.3,n[1]],h/LEAF)
   face(P(q,-1,0),P(p,-1,0),P(p,-.86,h),P(q,-.86,h),[-n[0],.3,-n[1]],h/LEAF)
   face(P(p,.86,h),P(q,.86,h),P(q,-.86,h),P(p,-.86,h),[0,1,0],min(.41,.86*w/LEAF))
@@ -570,8 +584,8 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
    if(run.length>5)for(const [q,k] of [[run[0],1],[run.at(-1),-1]]){
     const o={dx:q.dx*k,dz:q.dz*k},[x,z]=q.p,y=surface(x,z)
     if(q.gap<1.5||hits(x,z,.6))continue
-    set('nose',x,y,z,facing(o));sign('keep',x-o.dx*.05,y+2.2,z-o.dz*.05,facing(o),.62,.62)
-    stand({x,z,y:y+.6,w:.9,h:1.2,d:.9})
+    const nose=weak('nose',{x,z,y:y+.6,w:.9,h:1.2,d:.9},2.5)
+    set('nose',x,y,z,facing(o),1,nose);sign('keep',x-o.dx*.05,y+2.2,z-o.dz*.05,facing(o),.62,.62,nose)
    }
    run.forEach((q,i)=>{
     const r=run[i+1]
@@ -702,19 +716,21 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  tashkentCells(T,b.root,{position:[rim.position,3],normal:[rim.normal,3]},new T.MeshLambertMaterial({color:0xcfcac0}),{cell:165,far:240})
  for(const [name,q] of Object.entries(models)){
   if(!q.list.length)continue
-  const g=new T.BufferGeometry(),m=new T.InstancedMesh(g,enamel,q.list.length)
+  const g=new T.BufferGeometry(),m=tashkentLoose.keep(new T.InstancedMesh(g,enamel,q.list.length))
   for(const [k,v] of [['position',q.position],['normal',q.normal],['color',q.colour]])g.setAttribute(k,new T.Float32BufferAttribute(v,3))
-  q.list.forEach(([x,y,z,yaw,wide],i)=>{pose.position.set(x,y,z);pose.rotation.set(0,yaw,0);pose.scale.set(wide,1,1);pose.updateMatrix();m.setMatrixAt(i,pose.matrix)})
+  q.list.forEach(([x,y,z,yaw,wide,loose],i)=>{loose?.parts.push([m,i]);pose.position.set(x,y,z);pose.rotation.set(0,yaw,0);pose.scale.set(wide,1,1);pose.updateMatrix();m.setMatrixAt(i,pose.matrix)})
   m.name='Street '+name
   b.root.add(m)
  }
- tashkentCells(T,b.root,{position:[hedges.position,3],normal:[hedges.normal,3],uv:[hedges.uv,2],color:[hedges.colour,3],bark:[hedges.bark,1]},leaves,{cell:220})
+ tashkentCells(T,b.root,{position:[hedges.position,3],normal:[hedges.normal,3],uv:[hedges.uv,2],color:[hedges.colour,3],bark:[hedges.bark,1]},leaves,{cell:220,piece:18,placed:(i,mesh,from)=>{pieces[i].far=[mesh,from,18]}})
+ b.root.add(tashkentLoose.hedgeRow(pieces,leaves,{SLOTS:small?80:240}))
  const point=new T.Vector3(),turned=new T.Matrix3()
  for(const bed of forest.values()){
-  const close=new T.Group(),far={position:[],normal:[],uv:[],color:[],bark:[]}
+  const close=new T.Group(),far={position:[],normal:[],uv:[],color:[],bark:[]},distant=[]
   for(const [kind,list] of Object.entries(bed)){
-   const q=kinds[kind],p=q.plain,m=new T.InstancedMesh(q.geometry,leaves,list.length)
+   const q=kinds[kind],p=q.plain,m=tashkentLoose.keep(new T.InstancedMesh(q.geometry,leaves,list.length))
    list.forEach((t,i)=>{
+    if(t.loose){t.loose.parts.push([m,i]);distant.push([t.loose,far.position.length/3,p.position.count])}
     pose.position.set(t.x,t.y,t.z);pose.rotation.set(0,t.turn,0);pose.scale.set(t.wide,t.h,t.wide);pose.updateMatrix()
     shade.copy(t.tint);m.setMatrixAt(i,pose.matrix);m.setColorAt(i,shade)
     turned.getNormalMatrix(pose.matrix)
@@ -732,7 +748,9 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   }
   const g=new T.BufferGeometry()
   for(const [k,size] of [['position',3],['normal',3],['uv',2],['color',3],['bark',1]])g.setAttribute(k,new T.Float32BufferAttribute(far[k],size))
-  b.root.add(tashkentLevels(T,[[close,0],[new T.Mesh(g,leaves),65]]))
+  const simple=new T.Mesh(g,leaves)
+  for(const [loose,from,count] of distant)loose.far.push([simple,from,count])
+  b.root.add(tashkentLevels(T,[[close,0],[simple,65]]))
  }
  // Soft shadows on the road, thrown away from the sun.
  if(all.length){
@@ -742,10 +760,11 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
    f.addColorStop(0,'rgba(0,0,0,1)');f.addColorStop(.6,'rgba(0,0,0,.7)');f.addColorStop(1,'rgba(0,0,0,0)')
    h.fillStyle=f;h.fillRect(0,0,64,64)
   })
-  const m=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-PI/2),new T.MeshBasicMaterial({map,color:0x0d1a10,transparent:true,opacity:.4,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),all.length)
+  const m=tashkentLoose.keep(new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-PI/2),new T.MeshBasicMaterial({map,color:0x0d1a10,transparent:true,opacity:.4,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),all.length))
   const X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),matrix=new T.Matrix4()
   all.forEach((t,i)=>{
    const x=t.x+.2*t.h,z=t.z+.55*t.h,e=t.r
+   t.loose?.hidden.push([m,i])
    X.set(2*e,surface(x+e,z)-surface(x-e,z),0).normalize();Z.set(0,surface(x,z+e)-surface(x,z-e),2*e).normalize();Y.crossVectors(Z,X)
    m.setMatrixAt(i,matrix.makeBasis(X.multiplyScalar(e*1.05),Y,Z.multiplyScalar(e*1.4)).setPosition(x,surface(x,z)+.05,z))
   })
@@ -758,7 +777,9 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
    vertexShader:'uniform float clock;attribute vec2 lamp;varying vec3 vColour;varying vec2 vUv2;void main(){float t=mod(clock+lamp.y,64.);float on=lamp.x<.5?step(31.,t):lamp.x<1.5?max(step(28.,t)*step(t,31.),step(62.,t)):step(t,28.)*(1.-step(25.,t)*step(.5,fract(t)));vec3 c=lamp.x<.5?vec3(1.,.03,.02):lamp.x<1.5?vec3(1.,.42,.01):vec3(.02,.9,.3);vColour=c*mix(.05,1.,on);vUv2=position.xy;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
    fragmentShader:'varying vec3 vColour;varying vec2 vUv2;void main(){gl_FragColor=vec4(vColour*(1.2-.45*dot(vUv2,vUv2)),1.);\n#include <colorspace_fragment>\n}'}),lenses.length)
   const lamp=new Float32Array(lenses.length*2)
-  lenses.forEach(([x,y,z,yaw,kind,phase,r],i)=>{
+  tashkentLoose.keep(m)
+  lenses.forEach(([x,y,z,yaw,kind,phase,r,loose],i)=>{
+   loose?.parts.push([m,i,true])
    pose.position.set(x,y,z);pose.rotation.set(0,yaw,0);pose.scale.set(r,r,r);pose.updateMatrix()
    m.setMatrixAt(i,pose.matrix);lamp[2*i]=kind;lamp[2*i+1]=phase
   })

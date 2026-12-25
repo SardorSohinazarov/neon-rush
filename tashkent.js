@@ -335,7 +335,8 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  tashkentRoughness.build({T,scene,roads,level:levelOf,small:typeof touchDevice!=='undefined'&&touchDevice,
   free:(x,z,road,id,pad)=>Math.max(Math.abs(x),Math.abs(z))<650&&!zone(x,z)&&!covered(x,z,id,pad)&&!near(x,z,(s,d)=>s.zebra&&d<4)})
 
- // Street lamps give a sense of speed and are solid.
+ tashkentLoose.begin({T,scene,surface})
+ // Street lamps give a sense of speed and are solid, up to a point.
  const lamps=[]
  roads.forEach((road,id)=>{
   if(road.kind==='service')return
@@ -346,16 +347,18 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    if(q&&(q.open||road.deep&q.bit))return
    if(lamps.some(l=>Math.hypot(l.X-X,l.Z-Z)<14))return
    const y=surface(X,Z)
-   lamps.push({X,Z,y,angle:Math.atan2(dx,dz)})
-   buildings.push({x:X,z:Z,y:y+4.5,w:.3,h:9,d:.3})
+   const box={x:X,z:Z,y:y+4.5,w:.3,h:9,d:.3}
+   lamps.push({X,Z,y,angle:Math.atan2(dx,dz),loose:tashkentLoose.item('lamp',{x:X,y,z:Z,h:9,r:.12},box)})
+   buildings.push(box)
   })
  })
  const metal=new T.MeshLambertMaterial({color:0x5d646b}),bulb=new T.MeshLambertMaterial({color:0xf5efdc})
  const pose=new T.Object3D()
  // Size and offset; the arm reaches over the road, which is local +X here.
  for(const [size,offset,material] of [[[.17,9,.17],[0,4.5,0],metal],[[2.6,.11,.11],[1.2,8.9,0],metal],[[.9,.12,.3],[2.4,8.84,0],bulb]]){
-  const mesh=new T.InstancedMesh(new T.BoxGeometry(...size).translate(...offset),material,lamps.length)
-  lamps.forEach(({X,Z,y,angle},i)=>{
+  const mesh=tashkentLoose.keep(new T.InstancedMesh(new T.BoxGeometry(...size).translate(...offset),material,lamps.length))
+  lamps.forEach(({X,Z,y,angle,loose},i)=>{
+   loose.parts.push([mesh,i]);loose.arm=angle
    pose.position.set(X,y,Z);pose.rotation.y=angle;pose.updateMatrix()
    mesh.setMatrixAt(i,pose.matrix)
   })

@@ -374,6 +374,17 @@ function crashSound(k){
   source.stop(t+duration)
  }
 }
+// Leaves and twigs along the body.
+let rustled=0
+function rustle(k){
+ if(!audio||muted||audio.currentTime-rustled<.09)return
+ const t=rustled=audio.currentTime,source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
+ source.buffer=crashNoise
+ filter.type='highpass';filter.frequency.value=2600+1500*Math.random()
+ gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(.3*k,t+.02);gain.gain.exponentialRampToValueAtTime(.0001,t+.2)
+ source.connect(filter).connect(gain).connect(audio.destination)
+ source.start(t,Math.random());source.stop(t+.22)
+}
 function collisionEffects(dt){
  cooldown=Math.max(0,cooldown-dt)
  shake*=Math.exp(-10*dt)
@@ -409,6 +420,8 @@ function collisionEffects(dt){
 }
 const vehicle=makeVehicle(profile,curbHeight,terrain)
 terrain.follow?.(vehicle.chassis)
+tashkentLoose.join({vehicle,size:profile.dimensions,onHit:h=>{if(!hit||hit.speed<h.speed)hit=h},noise:(k,soft)=>soft?rustle(k):crashSound(k)})
+vehicle.before=tashkentLoose.strike
 const physicsStep=1/120
 const currentRotation=new T.Quaternion(),bodyOffset=new T.Vector3(),renderCentre=new T.Vector3()
 let accumulator=0
@@ -431,6 +444,7 @@ function reset(startX=garage.x,startZ=garage.spawnZ,startYaw=0){
  x=startX;z=startZ;yaw=heading=startYaw;v=lateral=steer=spin=slip=0
  drifting=false
  vehicle.resetBody(startX,startZ,startYaw)
+ tashkentLoose.restore()
  reshape(null)
  hit=null
  shake=cooldown=sparks.length=0
@@ -675,7 +689,7 @@ onblur=()=>{
 const held=(a,b)=>Number(keys.has(a)||keys.has(b))
 function blocked(X,Z,r,list=buildings){
  return Math.max(Math.abs(X),Math.abs(Z))+r>=limit ||
- list.some(b=>!b.overhead&&Math.abs(X-b.x)<(b.w??22)/2+r && Math.abs(Z-b.z)<(b.d??22)/2+r)
+ list.some(b=>!b.overhead&&!b.broken&&Math.abs(X-b.x)<(b.w??22)/2+r && Math.abs(Z-b.z)<(b.d??22)/2+r)
 }
 const instruments=interior.screen.getContext('2d')
 let clusterState='',clusterTime=0,mirrorFrame=0,mirrorIndex=0
@@ -803,6 +817,7 @@ function frame(){
   camera.lookAt(px-7.3*Math.sin(facing)*blend**3,floorY+T.MathUtils.lerp(h,.65,blend),pz-7.3*Math.cos(facing)*blend**3)
   if(introActive)flyIn(elapsed,px,floorY,pz,distance,h+1,h,left)
   reflections.update(car.position)
+  tashkentLoose.update(dt,car)
   renderer.render(scene,camera)
   requestAnimationFrame(frame)
   return
@@ -824,6 +839,7 @@ function frame(){
  const sx=Math.sin(view),cz=Math.cos(view)
  const base=renderPose(accumulator/physicsStep)
  const {x:centreX,z:centreZ}=renderCentre
+ tashkentLoose.update(dt,car)
  light.position.copy(car.position).addScaledVector(sunward,6)
  light.target.position.copy(car.position)
  const atGarage=inGarage(x,z)

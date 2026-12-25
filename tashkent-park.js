@@ -150,6 +150,7 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
   s.uniforms.time=time
   // Crowns are lit as one round volume, so both sides of a leaf card keep the same normal.
   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+  tashkentLoose.shader(s)
   // Bark keeps its own colour; the instance tint is for the leaves.
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float time;')
    .replace('#include <color_vertex>','#include <color_vertex>\nif(color.r>color.b*1.4)vColor=color;')
@@ -221,12 +222,12 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
  }
  // height range, crown radius as a share of height, colours, collider width
  const kinds={
-  round:{geometry:plant(26*k|0,{trunk:.6,core:blob(.7,.27,.27),shape:ball(.7,.29,.28,.15)}),h:[3.8,5.2],r:.3,tones:[0x93a84c,0x86a049,0xa3b055,0x7b9848],solid:.3},
+  round:{geometry:plant(26*k|0,{trunk:.6,core:blob(.7,.27,.27),shape:ball(.7,.29,.28,.15)}),h:[3.8,5.2],r:.3,tones:[0x93a84c,0x86a049,0xa3b055,0x7b9848],solid:.3,loose:'tree'},
   broad:{geometry:plant(66*k|0,{trunk:.5,core:masses.map(([x,y,z,q])=>new T.IcosahedronGeometry(q*.62,0).translate(x,y,z)),shape:crown(.115)}),h:[6.5,10],r:.34,tones:[0x557f33,0x4a7430,0x64893a,0x6f9440],solid:.42},
-  plum:{geometry:plant(30*k|0,{trunk:.5,core:blob(.68,.27,.27),shape:ball(.68,.31,.31,.155)}),h:[3.6,4.8],r:.32,tones:[0x5d4145,0x523a42,0x694845],solid:.26},
-  spruce:{geometry:plant(38*k|0,{trunk:.14,core:new T.ConeGeometry(.2,.86,7).translate(0,.52,0),shape:cone(.12,.3,.15),needles:true}),h:[3,6],r:.28,tones:[0x3f6a47,0x4a7550,0x57806a,0x39603c],solid:.34},
-  thuja:{geometry:plant(22*k|0,{core:new T.IcosahedronGeometry(1,1).scale(.14,.5,.14).translate(0,.4,0),shape:ball(.42,.19,.54,.13)}),h:[2.2,3.6],r:.17,tones:[0x4c7a35,0x5d8a3a],solid:.4},
-  bush:{geometry:plant(13*k|0,{core:blob(.42,.62,.5),shape:ball(.42,.72,.52,.4)}),h:[.8,1.4],r:.7,tones:[0x5f8a35,0x4f7a30,0x7d963c,0x86684e,0x8a6262],solid:0}
+  plum:{geometry:plant(30*k|0,{trunk:.5,core:blob(.68,.27,.27),shape:ball(.68,.31,.31,.155)}),h:[3.6,4.8],r:.32,tones:[0x5d4145,0x523a42,0x694845],solid:.26,loose:'tree'},
+  spruce:{geometry:plant(38*k|0,{trunk:.14,core:new T.ConeGeometry(.2,.86,7).translate(0,.52,0),shape:cone(.12,.3,.15),needles:true}),h:[3,6],r:.28,tones:[0x3f6a47,0x4a7550,0x57806a,0x39603c],solid:.34,loose:'tree'},
+  thuja:{geometry:plant(22*k|0,{core:new T.IcosahedronGeometry(1,1).scale(.14,.5,.14).translate(0,.4,0),shape:ball(.42,.19,.54,.13)}),h:[2.2,3.6],r:.17,tones:[0x4c7a35,0x5d8a3a],solid:.4,loose:'shrub'},
+  bush:{geometry:plant(13*k|0,{core:blob(.42,.62,.5),shape:ball(.42,.72,.52,.4)}),h:[.8,1.4],r:.7,tones:[0x5f8a35,0x4f7a30,0x7d963c,0x86684e,0x8a6262],solid:0,loose:'bush'}
  }
  for(const q of Object.values(kinds))q.list=[]
  const grown=new Map()
@@ -238,7 +239,13 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
   if(!grown.has(key(i,j)))grown.set(key(i,j),[])
   const tree={x,z,h,r,y:y??surface(x,z)-.05,flat:y!==null}
   grown.get(key(i,j)).push(tree);q.list.push(tree)
-  if(solid&&q.solid)buildings.push({x,z,y:tree.y+1.5,w:q.solid,h:3.4,d:q.solid})
+  if(solid&&q.solid){
+   const box={x,z,y:tree.y+1.5,w:q.solid,h:3.4,d:q.solid}
+   buildings.push(box)
+   // The old broad trees stand like a wall.
+   if(q.loose)tree.loose=tashkentLoose.item(q.loose,{x,y:tree.y,z,h,r:q.solid/2},box)
+  }else if(solid&&q.loose)tree.loose=tashkentLoose.item(q.loose,{x,y:tree.y,z,h,r})
+  if(tree.loose)tree.loose.crown=r
   return true
  }
  const pick=list=>{let r=random();for(const [name,p] of list)if((r-=p)<0)return name;return list[0][0]}
@@ -278,7 +285,7 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
   pose.position.set(t.x,t.y,t.z);pose.rotation.y=random()*6.28;pose.scale.set(t.h*(.92+random()*.16),t.h,t.h*(.92+random()*.16));pose.updateMatrix()
   const bed=Math.floor(t.x/80)+','+Math.floor(t.z/80)
   if(!beds.has(bed))beds.set(bed,{})
-  ;(beds.get(bed)[kind]??=[]).push([pose.matrix.clone(),tone.setHex(q.tones[random()*q.tones.length|0]).multiplyScalar(.9+random()*.25).clone()])
+  ;(beds.get(bed)[kind]??=[]).push([pose.matrix.clone(),tone.setHex(q.tones[random()*q.tones.length|0]).multiplyScalar(.9+random()*.25).clone(),t.loose])
  })
  // Every bed of 80 m has two versions: moving plants nearby, one still mesh further away.
  const still=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.45,side:T.DoubleSide})
@@ -286,10 +293,11 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
  const parks=new T.Group(),spin=new T.Matrix3(),v=new T.Vector3()
  parks.name='Park plants'
  for(const bed of beds.values()){
-  const close=new T.Group(),out={position:[],normal:[],uv:[],color:[]}
+  const close=new T.Group(),out={position:[],normal:[],uv:[],color:[]},distant=[]
   for(const [kind,list] of Object.entries(bed)){
-   const mesh=new T.InstancedMesh(kinds[kind].geometry,leaves,list.length),a=FAR[kind].attributes
-   list.forEach(([m,colour],i)=>{
+   const mesh=tashkentLoose.keep(new T.InstancedMesh(kinds[kind].geometry,leaves,list.length)),a=FAR[kind].attributes
+   list.forEach(([m,colour,loose],i)=>{
+    if(loose){loose.parts.push([mesh,i]);distant.push([loose,out.position.length/3,a.position.count])}
     mesh.setMatrixAt(i,m);mesh.setColorAt(i,colour)
     spin.getNormalMatrix(m)
     for(let j=0;j<a.position.count;j++){
@@ -306,7 +314,9 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
   }
   const geometry=new T.BufferGeometry()
   for(const [name,size] of [['position',3],['normal',3],['uv',2],['color',3]])geometry.setAttribute(name,new T.Float32BufferAttribute(out[name],size))
-  parks.add(tashkentLevels(T,[[close,0],[new T.Mesh(geometry,still),65]]))
+  const simple=new T.Mesh(geometry,still)
+  for(const [loose,from,count] of distant)loose.far.push([simple,from,count])
+  parks.add(tashkentLevels(T,[[close,0],[simple,65]]))
  }
  scene.add(parks)
  pose.rotation.y=0
@@ -320,7 +330,7 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
   h.fillStyle=fade;h.fillRect(0,0,64,64)
   const all=Object.values(kinds).flatMap(q=>q.list).filter(t=>!t.flat)
   const quad=new T.PlaneGeometry(2,2).rotateX(-Math.PI/2)
-  const mesh=new T.InstancedMesh(quad,new T.MeshBasicMaterial({map:new T.CanvasTexture(s),color:0x0d1a10,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),all.length)
+  const mesh=tashkentLoose.keep(new T.InstancedMesh(quad,new T.MeshBasicMaterial({map:new T.CanvasTexture(s),color:0x0d1a10,transparent:true,opacity:.42,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),all.length))
   const X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),m=new T.Matrix4()
   all.forEach((t,i)=>{
    const x=t.x+.2*t.h,z=t.z+.6*t.h,e=t.r
@@ -328,6 +338,7 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
    Z.set(0,surface(x,z+e)-surface(x,z-e),2*e).normalize()
    Y.crossVectors(Z,X)
    m.makeBasis(X.multiplyScalar(t.r*1.1),Y,Z.multiplyScalar(t.r*1.45)).setPosition(x,surface(x,z)+.05,z)
+   t.loose?.hidden.push([mesh,i])
    mesh.setMatrixAt(i,m)
   })
   mesh.renderOrder=1
@@ -336,12 +347,14 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
 
  // --- Lamps, benches, bridges and stone work: turned boxes and rings.
  const boxes=[],put=(x,y,z,w,h,d,colour,turn=0,tilt=0)=>boxes.push([x,y,z,w,h,d,colour,turn,tilt])
- const rings=[],METAL=0x3b4247,WOOD=0x6e5642,PALE=0xd5cfc4
+ const rings=[],standing=[],METAL=0x3b4247,WOOD=0x6e5642,PALE=0xd5cfc4
  function lamp(x,z){
   const y=surface(x,z)
+  const box={x,z,y:y+3.3,w:.2,h:6.6,d:.2}
+  standing.push([tashkentLoose.item('park',{x,y,z,h:6.6,r:.1},box),boxes.length,rings.length])
   put(x,y+3.3,z,.17,6.6,.17,METAL)
   for(const h of [5.3,6.4])rings.push([x,y+h,z])
-  buildings.push({x,z,y:y+3.3,w:.2,h:6.6,d:.2})
+  buildings.push(box)
  }
  function bench(x,z,turn){
   const y=surface(x,z),c=Math.cos(turn),s=Math.sin(turn)
@@ -459,7 +472,7 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
   }
   buildings.push({x,z,y:y+.8,w:12,h:2.6,d:1.3,angle:turn})
  }
- const cube=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),boxes.length)
+ const cube=tashkentLoose.keep(new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),boxes.length))
  pose.rotation.order='YXZ'
  boxes.forEach(([x,y,z,w,h,d,colour,turn,tilt],i)=>{
   pose.position.set(x,y,z);pose.rotation.set(0,turn,tilt);pose.scale.set(w,h,d);pose.updateMatrix()
@@ -467,7 +480,8 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
  })
  cube.name='Park furniture'
  scene.add(cube)
- const hoop=new T.InstancedMesh(new T.TorusGeometry(.5,.075,3,9).rotateX(Math.PI/2),new T.MeshLambertMaterial({color:0x6d757a,emissive:0x3b3626}),rings.length)
+ const hoop=tashkentLoose.keep(new T.InstancedMesh(new T.TorusGeometry(.5,.075,3,9).rotateX(Math.PI/2),new T.MeshLambertMaterial({color:0x6d757a,emissive:0x3b3626}),rings.length))
+ for(const [lamp,b,r] of standing)lamp.parts.push([cube,b],[hoop,r],[hoop,r+1])
  rings.forEach(([x,y,z],i)=>hoop.setMatrixAt(i,new T.Matrix4().makeTranslation(x,y,z)))
  scene.add(hoop)
  const rim=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,28),new T.MeshLambertMaterial({color:0xcfc8ba}),discs.length)
