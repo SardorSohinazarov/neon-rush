@@ -748,6 +748,7 @@ vec3 turnWheel(vec3 p,vec3 o){
  for(const k of common)k.still=layer(k.shapes.map(g=>g.clone()),max(1,parked.filter(c=>c.kind===k).length))
  const dark=new T.InstancedBufferAttribute(new Float32Array(max(1,parked.length)),1).setUsage(T.DynamicDrawUsage)
  const under=new T.InstancedMesh(shade.geometry.clone().setAttribute('strength',dark),shade.material,max(1,parked.length))
+ under.instanceMatrix.setUsage(T.DynamicDrawUsage)
  under.frustumCulled=false;under.count=0;under.renderOrder=2;under.name='Parked shadows'
  scene.add(under)
  Object.assign(tashkentTraffic,{cars,routes,lights,kinds,player,parked})

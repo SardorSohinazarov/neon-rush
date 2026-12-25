@@ -89,6 +89,7 @@ const tashkentGround={
   const map=new T.CanvasTexture(canvas)
   map.flipY=false;map.format=T.RedFormat;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
   map.anisotropy=4
+  map.onUpdate=()=>{canvas.width=canvas.height=0;map.onUpdate=null}
   return map
  },
  picture({T,renderer,scene,surface,sun,R,size,res}){

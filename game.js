@@ -142,6 +142,9 @@ tashkentGround.bake({T,renderer,scene,surface:terrain.surface,sun:sunward,small:
 const city=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),parts.length);city.name='Solid blocks'
 parts.forEach(([m,c],i)=>{city.setMatrixAt(i,m);city.setColorAt(i,c)})
 scene.add(city)
+// Everything up to here belongs to the city and stays as it is.
+const cityMeshes=[]
+scene.traverse(o=>{if(o.isMesh)cityMeshes.push(o)})
 const keys=new Set(),clock=new T.Clock()
 let x,z,v,yaw,heading,steer,spin,slip,drifting
 const engine=new Powertrain(profile)
@@ -821,5 +824,17 @@ function warmUp(){
 }
 const reflections=createCarReflections({T,renderer,scene,car,small:touchDevice})
 cityShade.apply({T,scene})
+// After the graphics driver was reset the shade of the city and the released meshes are gone for good:
+// only loading the page again brings the picture back. Not twice within two minutes, so that a
+// computer short of memory does not end up in a loop.
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+ try{
+  if(Date.now()-Number(sessionStorage.getItem('neonReload')||0)<120000)return
+  sessionStorage.setItem('neonReload',Date.now())
+ }catch{return}
+ location.reload()
+})
 warmUp()
+tashkentRelease(T,cityMeshes)
+cityMeshes.length=0
 frame()

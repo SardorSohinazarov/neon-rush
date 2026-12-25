@@ -21,6 +21,20 @@ function tashkentCells(T,parent,data,material,{cell=440,far=0,order=0,receiveSha
   else parent.add(mesh)
  }
 }
+// Gives back the memory of large meshes that never change, once the graphics card has its own copy.
+// The bounds are worked out first: later nothing can read the points any more.
+function tashkentRelease(T,meshes){
+ const seen=new Set()
+ for(const o of meshes){
+  const g=o.geometry
+  if(!g)continue
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  if(o.isInstancedMesh&&o.frustumCulled&&!o.boundingSphere)o.computeBoundingSphere()
+  for(const a of [...Object.values(g.attributes),g.index,o.instanceMatrix,o.instanceColor])
+   if(a?.isBufferAttribute&&!a.isInterleavedBufferAttribute&&a.usage===T.StaticDrawUsage&&a.array.byteLength>32768)seen.add(a)
+ }
+ for(const a of seen)a.array=new a.array.constructor(0)
+}
 // Picks one of several versions by distance from the edge of the first one.
 function tashkentLevels(T,versions){
  const lod=new T.LOD(),box=new T.Box3().setFromObject(versions[0][0]),centre=box.getCenter(new T.Vector3()),reach=box.getSize(new T.Vector3()).length()/2
@@ -238,7 +252,8 @@ function createBuildingKit({T,scene,renderer,small=false}){
  function finish(){
   const mipmaps=layers[0].map((level,k)=>{
    const data=new Uint8Array(level.length*layers.length)
-   layers.forEach((chain,i)=>data.set(chain[k],i*level.length))
+   // The single layers go as soon as they are copied, or all of them would be in memory twice.
+   layers.forEach((chain,i)=>{data.set(chain[k],i*level.length);chain[k]=null})
    return {data,width:size>>k,height:size>>k}
   })
   // The one array texture of Three.js that takes ready mipmaps; the pixels are plain RGBA.
@@ -247,6 +262,8 @@ function createBuildingKit({T,scene,renderer,small=false}){
   t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
   t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
   t.needsUpdate=true
+  // The graphics card has its own copy from then on.
+  t.onUpdate=()=>{for(const level of t.mipmaps)level.data=null;t.onUpdate=null}
   uniform.value=t
   layers.length=0
  }

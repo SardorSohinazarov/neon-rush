@@ -26,6 +26,7 @@ const tashkentKerb={
   }
   const map=new T.DataTexture(data,N,N,T.RGFormat)
   map.minFilter=map.magFilter=T.LinearFilter;map.unpackAlignment=1;map.needsUpdate=true
+  map.onUpdate=()=>{map.image.data=null;map.onUpdate=null}
   return map
  },
  // Height of the ground above the street at e metres from its edge. A wheel meets the stone before its
