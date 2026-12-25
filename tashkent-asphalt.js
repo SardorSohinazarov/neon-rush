@@ -5,6 +5,8 @@
 // Width 0 means there is no road line here. Where the repairs and cracks lie is invented.
 const tashkentAsphalt={
  wear:{value:null},
+ // Repaired places in the stretch below: x, y, width, length, tone, and metres they stand above the road.
+ repairs:[[3,5,1.7,4.6,92,.008],[14.6,12,2.4,2.2,104,-.007],[8.2,24,1.3,7.5,98,-.008],[19,31,2.1,3.4,158,.009],[5.4,40,2.6,1.9,88,.008]],
  // One stretch of road, 24 m wide and 48 m long, that repeats.
  // Red: tone, half is neutral. Green: sealed cracks and joints. Blue: how polished.
  paint(T,small){
@@ -28,7 +30,7 @@ const tashkentAsphalt={
    g.globalCompositeOperation='lighter';g.strokeStyle='rgb(0,'+strength+',0)';g.lineWidth=width
    g.beginPath();for(const p of points)g.lineTo(...p);g.stroke()
   })
-  for(const [x,y,w,h,v] of [[3,5,1.7,4.6,92],[14.6,12,2.4,2.2,104],[8.2,24,1.3,7.5,98],[19,31,2.1,3.4,158],[5.4,40,2.6,1.9,88]]){
+  for(const [x,y,w,h,v] of this.repairs){
    tiled(()=>{g.fillStyle='rgba('+v+',0,120,.38)';g.fillRect(x,y,w,h)})
    seal([[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]],.05,130)
   }

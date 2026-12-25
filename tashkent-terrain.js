@@ -55,7 +55,7 @@ function createTashkentTerrain(limit){
  // point to the portal and runs under cover from there to the edge of the map.
  const deepest=6.6,roof=.9,bench=10
  // Streets lie this much lower than the ground around them; tashkent.js sets raise, the height of a
- // place above the street. `surface` and `under` are the ground around.
+ // place above the street, and rough, how uneven it is there. `surface` and `under` are the ground around.
  const kerb=.11
  // Portals sit on the 6 m spacing of the cover slabs.
  const corridors=[
@@ -153,6 +153,6 @@ function createTashkentTerrain(limit){
  }
  // Level of traffic: bits as for under.
  const road=(x,z,bits=0)=>bits?under(x,z,bits)-kerb:surface(x,z)-kerb+api.raise(x,z)
- const api={street,data,step,elevation,surface,under,zone,corridors,depth,solids,roof,bench,kerb,road,raise:()=>0,follow(body){car=body}}
+ const api={street,data,step,elevation,surface,under,zone,corridors,depth,solids,roof,bench,kerb,road,raise:()=>0,rough:()=>0,follow(body){car=body}}
  return api
 }

@@ -147,7 +147,7 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   for(const a of [chassis.velocity,chassis.angularVelocity,chassis.force,chassis.torque])a.setZero()
   chassis.aabbNeedsUpdate=true
   chassis.wakeUp()
-  for(const w of wheels){w.pivot.position.y=w.radius;w.driveForce=w.load=w.omega=0;w.grounded=false}
+  for(const w of wheels){w.pivot.position.y=w.radius;w.driveForce=w.load=w.omega=0;w.grounded=false;w.bump=null}
  }
  function step(dt){
   if(dt<=0)return
@@ -190,13 +190,16 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
    if(w.grounded){
     const p=ray.hitPointWorld,vel=chassis.getVelocityAtWorldPoint(p,new V())
     const street=ray.body===ground||ray.body.surface,rise=street?curbHeight(p.x,p.z,p.y,w.radius):0
-    const distance=ray.distance-rise
+    // Unevenness reaches the springs through the tyre, which swallows the shortest of it.
+    const uneven=street&&terrain?terrain.rough(p.x,p.z,p.y):0,was=w.bump??uneven
+    w.bump=was+(uneven-was)*(1-Math.exp(-dt*75))
+    const distance=ray.distance-rise-w.bump
     pivot.position.y=T.MathUtils.clamp(height+.21-distance+w.radius,.2,.58)
     // Preload balances static axle weights. Progressive bump stops limit bottoming.
     const compression=height+.21-distance
     const preload=mass*9.81*(front?1-profile.rearShare:profile.rearShare)/2
     const spring=profile.springs[axle]*compression+160000*Math.max(0,compression-.055)
-    const damping=profile.damping[axle]*vel.dot(n)
+    const damping=profile.damping[axle]*(vel.dot(n)-(w.bump-was)/dt)
     const load=T.MathUtils.clamp(preload+spring-damping,0,32000)
     w.load=load
     if(load>0)contacts++
@@ -223,7 +226,7 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
     const force=n.scale(load).vadd(forward.scale(push-Math.min(load,2*preload)*bump)).vadd(right.scale(side))
     chassis.applyForce(force,p.vsub(chassis.position))
     w.omega=engine.burnout&&!front?engine.rpm*Math.PI/(30*engine.ratio()):along*(1-lock)/radius
-   }else w.omega*=Math.exp(-dt*.3)
+   }else{w.omega*=Math.exp(-dt*.3);w.bump=null}
    wheel.rotation.x=(wheel.rotation.x-w.omega*dt)%(2*Math.PI)
   }
   const velocity=chassis.velocity
