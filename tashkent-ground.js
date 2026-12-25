@@ -10,8 +10,8 @@ const tashkentGround={
   const paint={
    // Texture detail shifts the border between grass and earth, so it is frayed.
    soil:`float grain=sampledDiffuseColor.r;
- float bare=smoothstep(.36,.74,city.g+(grain-.45)*.75);
- diffuseColor.rgb=mix(mix(vec3(.105,.15,.05),vec3(.175,.185,.075),city.b),mix(vec3(.25,.2,.135),vec3(.33,.275,.195),city.b),bare)*(.55+grain);`,
+ float bare=smoothstep(.3,.92,city.g+(grain-.45)*.7);
+ diffuseColor.rgb=mix(mix(vec3(.105,.15,.05),vec3(.175,.185,.075),city.b),mix(vec3(.2,.165,.105),vec3(.265,.225,.15),city.b),bare)*(.55+grain);`,
    lawn:'diffuseColor.rgb*=mix(vec3(.8,.88,.8),vec3(1.32,1.14,1.1),city.b);',
    hard:'diffuseColor.rgb*=.86+.28*city.b;'
   }[kind]
@@ -23,7 +23,7 @@ const tashkentGround={
     .replace('#include <color_fragment>',`#include <color_fragment>
  city=texture2D(cityMap,vGround/${2*this.reach}.+.5);
  {vec2 q=vGround*.011;float far=.5+.25*sin(q.x+2.*sin(q.y*.7))+.25*sin(q.y*1.3+2.*sin(q.x*.6));
- city=mix(city,vec4(1.,.25+.5*far,far,1.),smoothstep(${this.reach-45}.,${this.reach-5}.,max(abs(vGround.x),abs(vGround.y))));}
+ city=mix(city,vec4(1.,.44+.1*far,.35+.3*far,1.),smoothstep(${this.reach-45}.,${this.reach-5}.,max(abs(vGround.x),abs(vGround.y))));}
  ${paint}`)
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directDiffuse*=city.r;reflectedLight.indirectDiffuse*=city.a;')
   }
@@ -34,7 +34,8 @@ const tashkentGround={
  bake({T,renderer,scene,surface,sun,small=false}){
   const R=this.reach,size=small?1024:2048,data=tashkentData
   // --- Wear along driveways, walks and walls, in soft steps.
-  const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
+  // Drawn by the processor: thousands of wide see-through strokes made the graphics driver reset.
+  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true})
   canvas.width=canvas.height=1024
   g.scale(512/R,512/R);g.translate(R,R);g.lineCap=g.lineJoin='round'
   const trace=p=>{g.beginPath();for(const q of p)g.lineTo(q[0],q[1])}
@@ -82,8 +83,9 @@ const tashkentGround={
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,
    uniforms:{wear:{value:wear},relief:{value:relief},sunDepth:{value:fromSun.target.depthTexture},topDepth:{value:above.target.depthTexture},sunMatrix:{value:fromSun.matrix},topMatrix:{value:above.matrix},ranges:{value:new T.Vector2(fromSun.range,above.range)}},
    vertexShader:'varying vec2 vAt;void main(){vAt=uv;gl_Position=vec4(position.xy,0.,1.);}',
+   // textureLod keeps the loops short for the shader compiler.
    fragmentShader:`precision highp float;
-varying vec2 vAt;uniform sampler2D wear,relief,sunDepth,topDepth;uniform mat4 sunMatrix,topMatrix;uniform vec2 ranges;
+varying vec2 vAt;uniform highp sampler2D wear,relief,sunDepth,topDepth;uniform mat4 sunMatrix,topMatrix;uniform vec2 ranges;
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 float cloud(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.;a*=.5;}return s/.97;}
@@ -93,17 +95,17 @@ void main(){
  for(int i=0;i<20;i++){
   float k=(float(i)+.5)/20.,a=float(i)*2.39996;
   vec2 o=sqrt(k)*vec2(cos(a),sin(a)),q=at+o*1.1;
-  vec4 p=sunMatrix*vec4(q.x,texture2D(relief,q/${2*R}.+.5).r,q.y,1.);
+  vec4 p=sunMatrix*vec4(q.x,textureLod(relief,q/${2*R}.+.5,0.).r,q.y,1.);
   p.xyz=p.xyz*.5+.5;
-  sun+=step((p.z-texture2D(sunDepth,p.xy).r)*ranges.x,.7);
+  sun+=step((p.z-textureLod(sunDepth,p.xy,0.).r)*ranges.x,.7);
   // Walls close by hide a part of the sky.
   q=at+o*9.;
-  p=topMatrix*vec4(q.x,texture2D(relief,q/${2*R}.+.5).r,q.y,1.);
+  p=topMatrix*vec4(q.x,textureLod(relief,q/${2*R}.+.5,0.).r,q.y,1.);
   p.xyz=p.xyz*.5+.5;
-  open+=1.-smoothstep(1.5,9.,(p.z-texture2D(topDepth,p.xy).r)*ranges.y);
+  open+=1.-smoothstep(1.5,9.,(p.z-textureLod(topDepth,p.xy,0.).r)*ranges.y);
  }
  float slow=cloud(at/70.),fine=cloud(at/11.+40.);
- float bare=.62*slow+.38*fine-.16+.55*texture2D(wear,vAt).r;
+ float bare=.62*slow+.38*fine-.2+.42*textureLod(wear,vAt,0.).r;
  gl_FragColor=vec4(sun/20.,clamp(bare,0.,1.),clamp((.55*cloud(at/38.+90.)+.45*fine-.5)*1.9+.5,0.,1.),mix(.58,1.,open/20.));
 }`}))
   quad.frustumCulled=false
