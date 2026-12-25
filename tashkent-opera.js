@@ -7,7 +7,7 @@ function buildTashkentOpera({T,kit,buildings,surface}){
  const X=187.7,Z=458.5,yaw=-.088,HX=20.2,HZ=33.5,cos=Math.cos(yaw),sin=Math.sin(yaw)
  const world=(x,z)=>[X+x*cos+z*sin,Z-x*sin+z*cos],base=surface(...world(HX,HZ+2))+.12,land=(x,z)=>surface(...world(x,z))-base
  const {min,max,abs,PI}=Math
- const PANEL=0xb3a899,PALE=0xc8bfb1,FIN=0x9c8b78,SOFFIT=0x8f8577,ROOF=0xdcdcd8,PAVING=0xa39c90,LAWN=0x55733c
+ const PANEL=0xb3a899,PALE=0xaaa08f,LID=0x5f574d,FIN=0x9c8b78,SOFFIT=0x8f8577,ROOF=0xdcdcd8,PAVING=0xa39c90,LAWN=0x55733c
  const bell=t=>abs(t)<1?Math.cos(t*PI/2)**2:0,ease=t=>{t=max(0,min(1,t));return t*t*(3-2*t)}
  const styles={
   // Ground floor: tall panes, transoms, pale columns standing just inside.
@@ -74,7 +74,7 @@ function buildTashkentOpera({T,kit,buildings,surface}){
  const rim=p=>.1+.35*min(1,lift(p)*2.5)
  strip(p=>at(p,rim(p),under(p)),p=>at(p,rim(p),crest(p)),{style:'sheets',colour:PANEL})
  strip(p=>at(p,.1,under(p)),p=>at(p,rim(p),under(p)),{colour:SOFFIT,flatNormals:true})
- strip(p=>at(p,rim(p)+.05,crest(p)),p=>at(p,-.7,crest(p)),{colour:PALE,flatNormals:true})
+ strip(p=>at(p,rim(p)+.05,crest(p)),p=>at(p,-.7,crest(p)),{colour:LID,flatNormals:true})
  // Wall behind the fins; the foyer and the first bays of the sides have windows.
  const open=p=>p.z>HZ-13
  strip(p=>at(p,-.6,crest(p)-.3),p=>at(p,-.6,eave(p)-.6),{style:'windows',from:open})
@@ -84,7 +84,8 @@ function buildTashkentOpera({T,kit,buildings,surface}){
  strip(p=>at(p,.32,eave(p)-.75),p=>at(p,.32,eave(p)),{style:'sheets',colour:PANEL})
  strip(p=>at(p,.32,eave(p)),p=>at(p,-3.4,11.75),{colour:ROOF,flatNormals:true})
  cap(path.map(p=>({x:p.x-3.4*p.nx,z:p.z-3.4*p.nz})),11.75,ROOF)
- // Upright fins all round: the narrow edge catches the light, the broad sides are darker.
+ // Upright fins all round: the narrow edge catches the light, the broad sides are darker. They
+ // stand on the belt, just behind its face and under the eaves, and reach a little into it where it slopes.
  {
   const fin=new T.BoxGeometry(),shade=[.62,.62,.5,.5,1,.5].flatMap(v=>Array(12).fill(v)),fins=[],count=Math.round(length/.72)
   fin.setAttribute('color',new T.Float32BufferAttribute(shade,3))
@@ -92,8 +93,8 @@ function buildTashkentOpera({T,kit,buildings,surface}){
    const s=(i+.5)*length/count
    while(path[j].s<s)j++
    const a=path[j-1],b=path[j],t=(s-a.s)/(b.s-a.s),mix=k=>a[k]+(b[k]-a[k])*t,l=Math.hypot(mix('nx'),mix('nz'))
-   const p={x:mix('x'),z:mix('z'),nx:mix('nx')/l,nz:mix('nz')/l},y0=crest(p)-.02,y1=eave(p)-.74
-   if(y1-y0>.15)fins.push([p.x-.02*p.nx,(y0+y1)/2,p.z-.02*p.nz,Math.atan2(p.nx,p.nz),.15,y1-y0,.42,FIN])
+   const p={x:mix('x'),z:mix('z'),nx:mix('nx')/l,nz:mix('nz')/l},y0=crest(p)-.16,y1=eave(p)-.74,o=min(rim(p)-.27,.1)
+   if(y1-y0>.3)fins.push([p.x+o*p.nx,(y0+y1)/2,p.z+o*p.nz,Math.atan2(p.nx,p.nz),.15,y1-y0,.42,FIN])
   }
   saroyCopies(T,root,fin,new T.MeshStandardMaterial({vertexColors:true,roughness:.6}),fins)
  }
@@ -107,9 +108,10 @@ function buildTashkentOpera({T,kit,buildings,surface}){
  // --- Entrance: tall framed doors in the middle, a lower one on the right, two steps.
  const doorZ=x=>HZ+glass({x,z:HZ,nx:0,nz:1})+.06
  for(const [x,w,h,n] of [[0,3.2,4.95,2],[-5.2,1.6,2.6,1],[5.2,1.6,2.6,1]]){
-  const z=doorZ(x)
-  for(const s of [-1,1])block(x+s*w/2,h/2+.1,z,.16,h,.22,0xc4b9a6)
-  block(x,h+.1,z,w+.16,.16,.22,0xc4b9a6)
+  // The glass is curved, so a frame follows it from one jamb to the other.
+  const z=doorZ(x),a=doorZ(x-w/2),b=doorZ(x+w/2)
+  for(const s of [-1,1])block(x+s*w/2,h/2+.1,s<0?a:b,.16,h,.22,0xc4b9a6)
+  block(x,h+.1,(a+b)/2,Math.hypot(w,b-a)+.16,.16,.22+2*abs(z-(a+b)/2),0xc4b9a6,Math.atan2(a-b,w))
   if(n>1){block(x,2.7,z,w,.12,.2,0xc4b9a6);block(x,1.35,z,.12,2.6,.2,0xc4b9a6);for(const s of [-1,1])block(x+s*.2,1.35,z+.14,.05,1.3,.05,0xd8b86a)}
  }
  for(const [w,d,y] of [[19,3.1,.1],[20.2,3.7,-.06],[21.4,4.3,-.22]])block(0,y-.3,HZ+.2+d/2,w,.6,d,0xa8a297)
