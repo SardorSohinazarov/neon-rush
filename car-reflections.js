@@ -12,7 +12,7 @@ function createCarReflections({T,renderer,scene,car,small=false}){
  car.traverse(o=>own.add(o))
  scene.traverse(o=>{
   if(o.isLight)return list.push(o)
-  if(!o.isMesh||own.has(o))return
+  if(!o.isMesh||own.has(o)||o.isInstancedMesh&&o.parent.name==='City around')return
   const m=o.material,key=m.customProgramCacheKey?.()
   if(m.alphaTest>0&&o.parent.isLOD)return trees.push(o)
   let seen=m.userData?.shades||/^ground-(soil|lawn|asphalt)/.test(key)&&o.parent===scene
