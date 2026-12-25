@@ -3,7 +3,8 @@
 // They live around the player only and are light copies of the player's own cars (traffic-cars.data.js),
 // with the green city buses of tashkent-bus.js among them.
 // How often each car and colour is met, and how people drive, is a guess.
-const tashkentTraffic={update(){},cars:[],routes:[],parked:[]}
+// clear(true) empties the streets of moving cars, as for a race; clear(false) lets them come back.
+const tashkentTraffic={update(){},clear(){},cars:[],routes:[],parked:[]}
 
 function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevice!=='undefined'&&touchDevice}){
  if(typeof trafficCars==='undefined')return
@@ -729,6 +730,11 @@ vec3 turnWheel(vec3 p,vec3 o){
   if(dt>0&&facing!==undefined)springs(car,(car.v-before)/dt,clamp(-wrap(car.yaw-facing)/dt*car.v,-6,6),dt)
  }
 
+ let empty=false
+ tashkentTraffic.clear=on=>{
+  empty=on
+  if(on)for(const car of cars)if(car.live)remove(car)
+ }
  // Called once per frame, before the physics steps of that frame.
  // eye: the camera, when it is not with the player (view from above).
  tashkentTraffic.update=(dt,chassis,profile,eye=null)=>{
@@ -746,7 +752,7 @@ vec3 turnWheel(vec3 p,vec3 o){
   tick++
   for(const [i,car] of cars.entries()){
    // An empty place is tried again a few times a second.
-   if(!car.live){if((tick+i)%15===0)place(car,false);continue}
+   if(!car.live){if(!empty&&(tick+i)%15===0)place(car,false);continue}
    car.age+=dt
    const d=hypot(car.x-player.x,car.z-player.z)
    const hidden=d>170||d>75&&(car.x-player.x)*player.fx+(car.z-player.z)*player.fz<0

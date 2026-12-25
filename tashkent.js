@@ -396,7 +396,13 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  mini.style.cssText='display:block;width:100%;border-radius:12px;opacity:.92'
  const arrow=document.createElement('div')
  arrow.style.cssText='position:absolute;width:13px;height:17px;background:#ff4971;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)'
- hud.append(mini,arrow)
+ // The lap of a race, and the place where it was left.
+ const route=document.createElement('canvas'),spot=document.createElement('div')
+ route.width=route.height=384
+ route.style.cssText='position:absolute;inset:0;width:100%'
+ spot.style.cssText='position:absolute;width:11px;height:11px;border-radius:50%;background:#ffd23f;border:2px solid #111;transform:translate(-50%,-50%)'
+ route.hidden=spot.hidden=true
+ hud.append(mini,route,spot,arrow)
  document.body.append(hud)
  // Tyres climb the same kerbs that are drawn: none at crossings, driveways and road ends.
  function curbHeight(x,z,y=Infinity,radius=0){
@@ -418,7 +424,26 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
   },q&&(q.open||y<surface(x,z)-3)?{deep:q.bit}:null)
   return tashkentRoughness.height(x,z,top<0?null:place)
  }
- return {curbHeight,updateCityMap(x,z,yaw,parked){
+ function raceMap(points){
+  const g=route.getContext('2d')
+  g.scale(384/size,384/size);g.translate(-x0,-z0);g.lineJoin='round'
+  g.beginPath()
+  for(const p of points)g.lineTo(p.x,p.z)
+  g.closePath()
+  for(const [color,width] of [['#111',34],['#ffb02e',20]]){g.strokeStyle=color;g.lineWidth=width;g.stroke()}
+  const [a,b]=points
+  g.strokeStyle='#fff';g.lineWidth=16;g.beginPath()
+  for(const k of [-28,28])g.lineTo(a.x-(b.z-a.z)/Math.hypot(b.x-a.x,b.z-a.z)*k,a.z+(b.x-a.x)/Math.hypot(b.x-a.x,b.z-a.z)*k)
+  g.stroke()
+  return {
+   show(on){route.hidden=!on;if(!on)spot.hidden=true},
+   mark(p){
+    spot.hidden=!p
+    if(p){spot.style.left=100*(p.x-x0)/size+'%';spot.style.top=100*(p.z-z0)/size+'%'}
+   }
+  }
+ }
+ return {curbHeight,raceMap,updateCityMap(x,z,yaw,parked){
   // The garage buttons use the same corner of the screen.
   hud.hidden=parked||document.body.classList.contains('painting')||Math.abs(x-garage.x)<11&&Math.abs(z-garage.z)<11
   if(hud.hidden)return

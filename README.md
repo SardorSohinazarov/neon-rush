@@ -62,6 +62,12 @@ Xaritada hali chizilmagan joylar, muhimligi bo‘yicha. To‘liq reja va koordin
 14. Xarita chetidagi bank, poliklinika va idoralar
 15. Hovlilardagi mayda uylar
 
+## Poyga
+
+Vaqtga qarshi poyga: garajdagi **Poyga** tugmasi yoki **P** (qaytadan boshlash ham shu), chiqish — **Esc**. Trassa 4 km, soat mili bo‘ylab: Islom Karimov, Furqat, Navoiy, Abay ko‘chalari. Yo‘lda uchta nazorat nuqtasi bor (N1–N3). Trassadan chiqqan mashina o‘sha joyga qaytmaguncha aylana hisoblanmaydi. Poyga vaqtida ko‘chadagi trafik olib turiladi. Har bir mashinaning rekordi brauzerda saqlanadi.
+
+Kodi `race.js` da. Yo‘llar o‘zgarsa, `node build-race.cjs` trassani (`race-track.data.js`) qayta yasaydi, `node test-race.cjs` uni har bir mashina fizikasi bilan aylanib tekshiradi.
+
 ## Mashina fizikasi
 
 Ekranning pastidagi ro‘yxatdan profilni tanlang. O‘yin qaytadan boshlanadi. Profilni havolada ham tanlash mumkin (`?car=agera`, `?car=malibu`, `?car=g63`). Har bir profil o‘z kuzovi va salonini yuklaydi. Agera RS fizikasi bilan Chimera kuzovi va saloni ishlatiladi. Malibu 2LZ uchun Malibu XL, 2020 G63 uchun 2019 G63 fizika sozlamalari saqlangan.
