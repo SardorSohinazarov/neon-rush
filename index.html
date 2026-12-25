@@ -113,7 +113,7 @@ body.arriving>:not(canvas):not(#arrival){visibility:hidden!important}
 #arrival button{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:max(24px,env(safe-area-inset-right));background:#100e29cc;color:white;border:1px solid #ffffff77;border-radius:24px;padding:14px 22px;cursor:pointer;font:bold 14px Arial}
 #arrival button:hover{border-color:#65f8ef}
 </style>
-<script src="maps.js?v=main1"></script>
+<script src="maps.js?v=sky2"></script>
 <div id="arrival">
  <div role="status"><small>NEON RUSH</small><b>TOSHKENT CITY</b><progress aria-label="Xarita yuklanmoqda"></progress></div>
  <button type="button" hidden>Skip Intro &#187;</button>
@@ -149,12 +149,14 @@ document.body.classList.add('arriving')
 <a id="credit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <b>G</b> Sifat　 <b>R</b> Tiklash</footer>
 <aside><small id="transmission"></small><b id="drift" hidden>DRIFT</b><br><strong id="speed">000</strong> KM/H<div id="bar"></div></aside>
-<script src="three.min.js"></script><script src="cannon.js"></script><script src="profiles.js?v=picker1"></script><script src="powertrain.js?v=cars1"></script><script src="tashkent-terrain.js?v=lake1"></script><script src="tashkent-kit.js?v=cells1"></script><script src="tashkent-nest.js?v=kit1"></script><script src="tashkent-hilton.js?v=kit1"></script><script src="tashkent-towers.js?v=towers1"></script><script src="tashkent-banks.js?v=banks2"></script><script src="tashkent-planetarium.js?v=1"></script><script src="tashkent-mall.js?v=mall1"></script><script src="tashkent-blocks.js?v=blocks9"></script><script src="tashkent-streets.js?v=streets3"></script><script src="tashkent-saroy.js?v=saroy2"></script><script src="tashkent-opera.js?v=opera3"></script><script src="tashkent-tvtower.js?v=1"></script><script src="tashkent-plaza.js?v=1"></script><script src="tashkent.js?v=opera1"></script><script src="vehicle.js?v=motion1"></script><script src="performance.js?v=9"></script><script>
+<script src="three.min.js"></script><script src="cannon.js"></script><script src="profiles.js?v=picker1"></script><script src="powertrain.js?v=cars1"></script><script src="tashkent-terrain.js?v=lake1"></script><script src="tashkent-ground.js?v=2"></script><script src="tashkent-kit.js?v=shade1"></script><script src="tashkent-nest.js?v=kit1"></script><script src="tashkent-hilton.js?v=kit1"></script><script src="tashkent-towers.js?v=towers1"></script><script src="tashkent-banks.js?v=banks2"></script><script src="tashkent-planetarium.js?v=1"></script><script src="tashkent-mall.js?v=mall1"></script><script src="tashkent-blocks.js?v=blocks10"></script><script src="tashkent-streets.js?v=streets7"></script><script src="tashkent-saroy.js?v=saroy3"></script><script src="tashkent-opera.js?v=opera3"></script><script src="tashkent-tvtower.js?v=1"></script><script src="tashkent-plaza.js?v=1"></script><script src="tashkent-olympic.js?v=1"></script><script src="tashkent-youth-theatre.js?v=1"></script><script src="tashkent-navoi.data.js?v=1"></script><script src="tashkent-navoi.js?v=3"></script><script src="tashkent-conservatory.js?v=1"></script><script src="traffic-cars.data.js?v=2"></script><script src="tashkent-traffic.js?v=5"></script><script src="tashkent-around.data.js?v=1"></script><script src="tashkent-around.js?v=2"></script><script src="tashkent.js?v=around2"></script><script src="vehicle.js?v=motion1"></script><script src="performance.js?v=9"></script><script>
 {
  const id=new URL(location.href).searchParams.get('car')
  const packs=['g63','malibu'].includes(id)?[id]:['chimera']
  if(selectMap().data)document.write('<script src="'+selectMap().data+'?v=relief1"><\/script>')
- if(selectMap().data)document.write('<script src="tashkent-park.js?v=cells1"><\/script>')
+ if(selectMap().data)document.write('<script src="tashkent-park.js?v=yards1"><\/script>')
+ // View from above for testing the map. Never loaded on the published site.
+ if(location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname))document.write('<script src="local-view.js"><\/script>')
  for(const name of packs)document.write('<script src="'+name+'.data.js?v=dash1"><\/script>')
 }
-</script><script src="interior.js?v=dash1"></script><script src="road-car.js?v=dash1"></script><script src="paint.js?v=zone1"></script><script src="garage.js?v=hills1"></script><script src="lake.js?v=main1"></script><script src="congress.js"></script><script src="game.js?v=warm1"></script></html>
+</script><script src="interior.js?v=dash1"></script><script src="road-car.js?v=dash1"></script><script src="paint.js?v=zone1"></script><script src="garage.js?v=hills1"></script><script src="lake.js?v=main1"></script><script src="congress.js"></script><script src="game.js?v=ground1"></script></html>

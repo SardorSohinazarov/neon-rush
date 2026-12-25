@@ -5,19 +5,25 @@ Neon Rush o'yinining asosiy xaritasi Toshkent City'ni (eski Codex xaritasi o'chi
 **Faqat o'zingga berilgan ishni qil.** Tugatgach to'xta va qisqa hisobot ber, boshqa chatning ishini boshlama.
 
 ## Kim nima qiladi
+Ishlarning to'liq tavsifi: [REJA.md](REJA.md). Foydalanuvchi senga ish raqamini aytadi.
+
 | Ish | Fayllar |
 |---|---|
-| Tayyor: Nest One, Hilton, Bomi, SQB, Asaka, Aloqa, park, planetariy, opera, Xalqlar do'stligi saroyi, teleminora, Central Plaza, Park in Mall, Agrobank, Park Inn | `tashkent-nest.js`, `tashkent-hilton.js`, `tashkent-towers.js`, `tashkent-banks.js`, `tashkent-park.js`, `tashkent-planetarium.js`, `tashkent-opera.js`, `tashkent-saroy.js`, `tashkent-tvtower.js`, `tashkent-plaza.js` |
-| Mall chati: Tashkent City Mall va ko'chalar ko'rinishi (ishlayapti) | `tashkent-mall.js`, `tashkent-streets.js` |
-| Traffic chati: mashinalar, odamlar, tungi yoritish (ishlayapti) | o'zi ochgan fayllar |
-| 1-chat: konservatoriya | `tashkent-conservatory.js` |
-| 2-chat: Olimpiya qo'mitasi, Yoshlar teatri, Navoiy haykali | `tashkent-olympic.js`, `tashkent-youth-theatre.js`, `tashkent-navoi.js` |
-| 3-chat: oddiy binolar | `tashkent-blocks.js` |
+| Tayyor | `tashkent-nest.js`, `tashkent-hilton.js`, `tashkent-towers.js`, `tashkent-banks.js`, `tashkent-mall.js`, `tashkent-park.js`, `tashkent-planetarium.js`, `tashkent-opera.js`, `tashkent-saroy.js`, `tashkent-tvtower.js`, `tashkent-plaza.js`, `tashkent-blocks.js` |
+| 1-ish: asosiy ko'chalarni bezash | `tashkent-streets.js` |
+| 2-ish: konservatoriya | `tashkent-conservatory.js` |
+| 3-ish: Olimpiya qo'mitasi, Yoshlar teatri, Navoiy haykali | `tashkent-olympic.js`, `tashkent-youth-theatre.js`, `tashkent-navoi.js` |
+| 4-ish: boshqa mashinalar | `tashkent-traffic.js` |
+| 5-ish: tungi yoritish (2-bosqich) | `tashkent-night.js` |
+| 6-ish: ovoz va yo'l hissi (2-bosqich) | `tashkent-feel.js`, `game.js` |
+| 7-ish: odamlar (2-bosqich) | `tashkent-people.js` |
+| 8-ish: ichki ko'chalar va qolgan binolar (2-bosqich) | `tashkent-streets.js`, `tashkent-blocks.js` |
+| 9-ish: yakuniy yig'ish (3-bosqich) | hammasi |
 
 ## Fayllar bilan ishlash
-- Faqat o'z faylingni yoz. Jadvaldagi boshqa fayllarga va Codex fayllariga tegma: `lake.js`, `congress.js`, `garage.js`, `test-physics.cjs`. `tashkent-terrain.js` va `vehicle.js` ga ham tegma.
+- Faqat o'z faylingni yoz. Jadvaldagi boshqa fayllarga va Codex fayllariga tegma: `lake.js`, `congress.js`, `garage.js`, `test-physics.cjs`. `tashkent-terrain.js` va `vehicle.js` ga ham tegma. Istisnolar REJA.md dagi ish tavsifida yozilgan.
 - `tashkent-kit.js` ga faqat yangi imkoniyat qo'shish mumkin, borini o'zgartirma.
-- Umumiy fayllarga (`index.html`, `tashkent.js`, `README.md`) faqat kerakli qatorni qo'sh. Tahrirdan oldin o'sha joyni qayta o'qi. Faylni eski nusxadan butunlay qayta yozma, boshqalar qo'shgan qatorlarni saqla.
+- Umumiy fayllarga (`index.html`, `tashkent.js`; har kadrda yangilanadigan narsa uchun `game.js` ga ham bitta chaqiruv) faqat kerakli qatorni qo'sh. `README.md` va `REJA.md` ga tegma, ularni 9-ish yangilaydi. Tahrirdan oldin o'sha joyni qayta o'qi. Faylni eski nusxadan butunlay qayta yozma, boshqalar qo'shgan qatorlarni saqla.
 - Yangi funksiya nomlari butun loyihada yagona bo'lsin: fayllar oddiy skript, nomlar to'qnashsa o'yin ochilmaydi. Fayl yuklanayotganda `tashkentData` ni ishlatma, uni faqat funksiya ichida o'qi.
 - Commit va push qilma. Boshqa chat ochgan server yoki dasturni to'xtatma, o'zingga bo'sh port ol.
 - Boshqa chatning xatosini ko'rsang, o'zing tuzatma, foydalanuvchiga ayt.

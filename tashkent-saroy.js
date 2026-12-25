@@ -75,7 +75,7 @@ function saroyGround(T,root,order){
  function finish(){
   const geometry=new T.BufferGeometry()
   for(const [k,v,n] of [['position',position,3],['normal',normal,3],['uv',uv,2],['color',colour,3]])geometry.setAttribute(k,new T.Float32BufferAttribute(v,n))
-  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({map,vertexColors:true,depthWrite:false}))
+  const mesh=new T.Mesh(geometry,tashkentGround.look(new T.MeshLambertMaterial({map,vertexColors:true,depthWrite:false}),'hard'))
   mesh.renderOrder=order;mesh.receiveShadow=true
   root.add(mesh)
  }

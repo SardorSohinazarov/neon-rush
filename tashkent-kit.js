@@ -90,6 +90,8 @@ function createBuildingKit({T,scene,renderer,small=false}){
  }
  const blank=layer('blank',1,1,()=>{})
  const cube=new T.BoxGeometry(),cubeMaterial=new T.MeshStandardMaterial({roughness:.8})
+ // tashkent-ground.js lets these throw shade on the ground.
+ material.userData.shades=cubeMaterial.userData.shades=true
  const corners={
   s:(x0,x1,z0,z1)=>[x0,z1,x1,z1,0,1],n:(x0,x1,z0,z1)=>[x1,z0,x0,z0,0,-1],
   e:(x0,x1,z0,z1)=>[x1,z1,x1,z0,1,0],w:(x0,x1,z0,z1)=>[x0,z0,x0,z1,-1,0]
@@ -128,7 +130,8 @@ function createBuildingKit({T,scene,renderer,small=false}){
   }
   const roof=()=>layer('roof',20,20,p=>{
    p.wall(0,0,20,20,'#7b7d7e')
-   for(let i=0;i<9;i++)p.wall(random()*16,random()*16,2+random()*3,1+random()*2,random()<.5?'#939697':'#62666a')
+   for(let i=0;i<10;i++){const c=119+random()*9|0;p.wall(i*2,0,2,20,'rgb('+c+','+c+','+(c+1)+')');p.wall(i*2,0,.07,20,'#6a6c6d');p.wall(i*2,random()*20,2,.07,'#6e7071')}
+   for(let i=0;i<26;i++)p.wall(random()*18,random()*18,.6+random()*2.6,.5+random()*2,'rgba('+(random()<.5?'255,250,240':'30,28,26')+',.05)')
   })
   function flat([x0,x1,z0,z1],h,up=true,colour){
    const uv=[[x0,z1],[x1,z1],[x1,z0],[x0,z0]].map(q=>q.map(v=>v/20))

@@ -13,16 +13,38 @@ function resize(){
 onresize=resize
 resize()
 scene.fog=new T.FogExp2(place.fog,place.haze)
+const sunward=new T.Vector3(-.28,.5,-.82).normalize()
 // World-fixed panorama. Its sun matches the light that enters the cabin.
 const sky=document.createElement('canvas')
 sky.width=2048;sky.height=1024
 const ctx=sky.getContext('2d'), grad=ctx.createLinearGradient(0,60,0,540)
 place.sky.forEach(([i,c])=>grad.addColorStop(i,c))
 ctx.fillStyle=grad;ctx.fillRect(0,0,2048,1024)
-const glow=ctx.createRadialGradient(512,450,30,512,450,330)
-glow.addColorStop(0,'rgba(255,226,150,.85)');glow.addColorStop(.3,'rgba(255,160,120,.35)');glow.addColorStop(1,'rgba(255,120,150,0)')
+// Thin streaks of cloud, stretched along the horizon. They repeat every 2048 pixels.
+{
+ let seed=77
+ const random=()=>(seed=seed*16807%2147483647)/2147483647
+ const puff=document.createElement('canvas'),p=puff.getContext('2d')
+ puff.width=puff.height=64
+ const soft=p.createRadialGradient(32,32,0,32,32,32)
+ soft.addColorStop(0,'rgba(255,250,243,1)');soft.addColorStop(.5,'rgba(255,248,240,.45)');soft.addColorStop(1,'rgba(255,246,236,0)')
+ p.fillStyle=soft;p.fillRect(0,0,64,64)
+ for(let i=0;i<34;i++){
+  const X=random()*2048,Y=250+random()*215,long=60+random()*190
+  for(let k=0;k<26;k++){
+   const a=(random()+random()-1)*long,w=26+random()*70,h=w*(.1+random()*.14)*(1.5-Y/600)
+   ctx.globalAlpha=.05+random()*.11
+   for(const turn of [-2048,0,2048])ctx.drawImage(puff,X+a+turn-w/2,Y+a*.03+(random()-.5)*11-h/2,w,h)
+  }
+ }
+ ctx.globalAlpha=1
+}
+// The sun stands where the light comes from.
+const [sunX,sunY]=[1024+1024/Math.PI*Math.atan2(sunward.z,sunward.x),512-1024/Math.PI*Math.asin(sunward.y)]
+const glow=ctx.createRadialGradient(sunX,sunY,4,sunX,sunY,300)
+glow.addColorStop(0,'rgba(255,246,220,.95)');glow.addColorStop(.07,'rgba(255,238,205,.55)');glow.addColorStop(.3,'rgba(255,226,190,.2)');glow.addColorStop(1,'rgba(255,220,190,0)')
 ctx.fillStyle=glow;ctx.fillRect(0,0,2048,540)
-ctx.fillStyle='#fff3b8';ctx.beginPath();ctx.arc(512,450,38,0,Math.PI*2);ctx.fill()
+ctx.fillStyle='#fffdf0';ctx.beginPath();ctx.arc(sunX,sunY,6,0,Math.PI*2);ctx.fill()
 ctx.fillStyle=place.below;ctx.fillRect(0,536,2048,488)
 scene.background=new T.CanvasTexture(sky)
 scene.background.mapping=T.EquirectangularReflectionMapping
@@ -45,7 +67,6 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 scene.add(new T.HemisphereLight(...place.ambient))
 const light=new T.DirectionalLight(...place.sun)
-const sunward=new T.Vector3(-.28,.5,-.82).normalize()
 light.castShadow=true
 light.shadow.mapSize.setScalar(touchDevice?512:1024)
 Object.assign(light.shadow.camera,{left:-2.7,right:2.7,top:2.7,bottom:-2.7,near:1,far:12})
@@ -117,6 +138,7 @@ const terrain=createTashkentTerrain(limit),elevation=terrain.elevation
 const updateLake=buildLake(T,scene,terrain,buildings,true,limit)
 const {updateCityMap,curbHeight}=buildTashkent({T,scene,block,buildings,renderer,terrain})
 buildCongressHall(T,scene,buildings,elevation,true)
+tashkentGround.bake({T,renderer,scene,surface:terrain.surface,sun:sunward,small:touchDevice})
 const city=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),parts.length)
 parts.forEach(([m,c],i)=>{city.setMatrixAt(i,m);city.setColorAt(i,c)})
 scene.add(city)
@@ -461,6 +483,18 @@ const paintMenu=setupPaint(T,car,profile,{
  }
 })
 mapMenu(place,()=>inGarage(x,z))
+// Only there when index.html loaded local-view.js, on the developer's own computer.
+const cityView=window.setupCityView?.({T,scene,camera,elevation,limit,car,
+ available:()=>!introActive&&!paintMenu.previewing,
+ enter(){
+  // The drive stands still meanwhile: no held keys, no sound, the car seen from outside.
+  window.onblur()
+  const wasInside=inside
+  inside=false
+  seat()
+  return ()=>{inside=wasInside;seat();rig.snap=true}
+ }
+})
 renderer.domElement.onpointerdown=e=>{
  if(parked||e.button!==0)return
  renderer.domElement.setPointerCapture(e.pointerId)
@@ -653,7 +687,15 @@ function frame(){
  updateLake(audio,engineRunning&&!muted,x,z)
  updateCityMap(x,z,yaw,parked)
  const elapsed=clock.getDelta(),dt=Math.min(elapsed,.1)
+ if(cityView?.active){
+  if(parked)tashkentTraffic.update(dt,vehicle.chassis,profile,camera.position)
+  cityView.update(dt)
+  renderer.render(scene,camera)
+  requestAnimationFrame(frame)
+  return
+ }
  quality.tick(elapsed)
+ tashkentTraffic.update(dt,vehicle.chassis,profile)
  if(engineRunning){
   interior.cabinLight.intensity=.22+1.05*Math.min(1,(performance.now()-ignitionTime)/420)
   if(!inside)updateDashboard(Math.hypot(v,lateral),dt)

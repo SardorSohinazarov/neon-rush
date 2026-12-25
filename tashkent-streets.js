@@ -1,27 +1,83 @@
 // Street furniture and greenery on the Toshkent City Claude map: trees, hedges, traffic lights, signs,
 // bus stops, bins. The road, its markings, kerbs and lamps are drawn by tashkent.js.
 // Positions of lights and stops © OpenStreetMap contributors (ODbL); the look follows photographs of
-// Navoiy street. Trees stand only where an aerial picture shows crowns; bins and signs are not surveyed.
+// Navoiy street; Furqat is known from the air only. Trees stand only where an aerial picture shows
+// crowns; their kinds and heights, bins and signs are not surveyed.
 const tashkentStreets={
- // Streets built so far. OSM joins some carriageways to the next street's name, so a street is also
- // known by its line: z=at+slope*x, with everything within reach of it that runs the same way.
- ready:[{name:/^Navoiy/,at:-550,slope:.093,reach:27}],
+ // Streets built so far. OSM joins some carriageways to the next street's name, so a street is
+ // known by its line, with everything within reach of it that runs the same way. A street along x has
+ // the line z=at+slope*x, one along z has x=at+slope*z; from and to limit it, name adds roads by name.
+ // islands: the ground between its carriageways is one lawn, and its walks are not of brick.
+ // lawn: metres of grass outside the kerb, where it is wide. brick: red walks behind a strip of
+ // grass, [from, to, side, nearest and furthest metres from the kerb]. concrete: where the ground between
+ // the carriageways is paved. bare: [from, to, side] left to the square that lies there; paved: the same
+ // with slabs. also: names of side carriageways that are not main roads.
+ // trees: crowns seen from the air, along that line: [from, to, metres across the line (minus is
+ // north or west), kind, depth of a grove, spacing]. Gaps between them are real gaps.
+ ready:[
+  {name:/^Navoiy/,along:'x',at:-550,slope:.093,reach:27,stops:[[-558,-612],[-308,-561],[-297,-588],[64,-534],[-48,-564],[445,-517]],trees:[
+   [-660,-645,-20,'plane'],[-627,-607,-20,'plane'],[-456,-410,-24,'pine',18],[-379,-347,-22,'plane'],[-330,-307,-20,'plane'],[-284,-240,-20,'plane'],[-221,-185,-20,'plane'],
+   [-181,-102,-20,'plane'],[-96,-49,-20,'plane'],[-36,0,-20,'plane'],[0,275,-20,'plane'],[190,245,-33,'plane'],[284,347,-20,'plane'],[349,414,-20,'plane'],[421,485,-21,'plane'],
+   [504,530,-21,'plane'],[534,547,-21,'plane'],[580,660,-20,'plane'],
+   [-660,-552,17,'plane',26],[-520,-500,26,'young'],[-475,-412,23,'fir',14],[-389,-356,26,'plane',12],[-335,-306,17,'plane'],[-295,-284,18,'plane'],[-276,-227,17,'plane'],
+   [-217,-167,18,'young'],[-162,-155,18,'plane'],[-139,-95,17,'young'],[-65,-47,18,'plane'],[-44,-24,18,'plane'],[-15,17,18,'plane'],[27,45,18,'plane'],[48,55,17,'young'],
+   [69,75,18,'plane'],[81,98,18,'plane'],[108,190,18,'plane'],[194,208,18,'plane'],[217,250,17,'plane'],[252,290,18,'plane'],[307,316,18,'young'],[347,375,19,'plane'],
+   [385,412,18,'plane'],[414,427,18,'plane'],[430,437,19,'young'],[455,464,18,'young'],[467,496,20,'plane',8],[500,517,34,'plane'],[527,534,16,'young'],[567,582,24,'plane',14],
+   [585,660,19,'plane',22]
+  ]},
+  // Four carriageways and their slip roads. South of z=335 the street bends west, and so do the rows.
+  {along:'z',at:-493.6,slope:-.0803,reach:88,from:-580,to:520,islands:true,stops:[[-492,-468],[-515,-109],[-479,471]],trees:[
+   // Over the underpass north of Navoiy, and the banks of the ramp south of it.
+   [-655,-618,2,'plane',34],[-655,-618,-3,'plane',10],[-542,-537,-5,'fir',16,5],[-542,-537,8,'fir',16,5],
+   [-523,-430,-14,'pine',10,4.6],[-430,-385,-14,'pine',5,4.6],[-523,-448,26,'pine',9,4.6],[-448,-396,27,'plane',7],[-380,-372,28,'plane'],
+   // Between the main and the side carriageways, west and then east.
+   [-372,-225,-23,'plane'],[-290,-225,-18,'plane'],[-225,-104,-13,'plane',9],[-84,90,-13,'plane',9],[90,215,-18,'plane',6],[215,262,-21,'plane'],[268,290,-23,'fir',0,6],
+   [300,335,-12,'fir',0,7],[335,405,-13,'pine',5,4.6],[405,430,-17,'plane',8],[434,444,-20,'fir',0,5],[478,502,-28,'pine',16,5],
+   [-376,-205,35,'plane'],[-205,108,28,'plane',8],[108,250,31,'plane',7],[250,285,36,'plane'],[302,385,28,'plane',7],[385,455,26,'plane',14],[455,478,22,'pine',18,6],[494,506,12,'plane',36],
+   // West side.
+   [-552,-480,-56,'plane',16],[-474,-432,-47,'plane',8],[-366,-332,-42,'plane',12],[-328,-300,-43,'plane',12],[-284,-255,-41,'plane',5],[-192,-138,-41,'plane'],[-180,-140,-55,'plane',16],
+   [-120,-42,-41,'plane'],[-118,-42,-53,'plane',20],[-25,50,-41,'plane'],[66,138,-41,'plane'],[150,180,-41,'plane'],[190,215,-42,'plane'],[226,238,-42,'plane'],[292,303,-46,'plane'],
+   [352,395,-41,'plane'],[350,395,-52,'plane',18],[395,415,-46,'plane',16],[415,435,-53,'plane',16],[435,455,-60,'plane',12],
+   // East side.
+   [-545,-497,54,'fir',0,5],[-480,-455,55,'fir'],[-417,-335,56,'fir'],[-228,-165,56,'plane'],[-145,-100,55,'plane'],[-88,118,55,'plane'],[125,150,58,'plane'],[165,262,55,'plane'],
+   [50,75,64,'plane'],[225,262,64,'plane'],[288,300,55,'young'],[385,490,56,'plane',16],[490,515,64,'plane',8]
+  ]},
+  // Islom Karimov: westbound carriageway on the line, eastbound south of it.
+  {along:'x',at:560.2,slope:.0545,reach:36,from:-580,islands:true,lawn:16,stops:[[-512,563],[-329,562],[540,606]],
+   brick:[[-335,-172,-1,3.2,6.6],[-60,230,-1,1.6,4.2]],concrete:[[-205,660]],bare:[[-660,-425,1]],trees:[
+   // Between the carriageways; these are mapped one by one.
+   ...[[-584,9.6],[-571,10],[-556,11.1],[-524,9.4],[-509,9.5],[-459,12.8],[-399,10.5],[-376,10.3],[-362,9.5],[-345,11.6],[-318,11.1],[-304,11.4],[-282,10.2],[-266,10.3],[-250,10.4],[-238,10.8]].map(([x,u])=>[x-1,x+1,u+1.8,'plane']),
+   // North side.
+   [-443,-397,-12,'plane',8],[-386,-330,-12,'plane'],[-330,-258,-12,'plane'],[-243,-185,-12,'plane'],[-148,-138,-12,'plane'],[-109,-91,-12,'plane'],[-76,-18,-12,'plane'],[-8,0,-12,'plane'],
+   [30,84,-12,'plane'],[107,118,-12,'plane'],[146,156,-12,'plane'],[165,206,-12,'plane'],[222,300,-12,'plane'],[330,345,-12,'plane'],[355,430,-17,'young',0,8],[480,495,-15,'plane',6],
+   [495,521,-13,'plane',8],[538,660,-13,'plane',8],
+   // South side, with a row of small round trees by the walk.
+   [-376,-368,34,'young'],[-354,-340,38,'plane'],[-317,-165,29,'plane',8],[-162,-130,29,'plane',8],[-142,-130,39,'young'],[-99,-62,29,'plane'],[-95,-42,40,'young',0,8],[-43,-34,31,'plane'],
+   [-28,-2,29,'plane'],[-17,0,40,'young'],[0,82,29,'plane'],[0,58,40,'young',0,8],[68,88,38,'plane',6],[125,157,40,'young',0,7],[152,165,29,'plane'],[168,272,29,'plane',8],[176,270,40,'young',0,16],
+   [279,300,31,'plane',8],[338,357,30,'plane',6],[354,415,29,'plane'],[361,414,39,'young',0,8],[484,495,31,'plane'],[495,527,29,'plane',6],[551,600,28,'plane'],[566,602,39,'young',0,7],[618,660,28,'plane',6]
+  ]},
+  // Olmazor, called Abay and Afrosiyob in OSM, with the side carriageways of Botir Zokirov street.
+  {along:'z',at:512.5,slope:-.0885,reach:30,also:/^Botir Zokirov/,islands:true,lawn:13,stops:[[531,-348],[525,-119],[501,168],[470,514]],
+   concrete:[[-660,660]],paved:[[-392,-333,-1],[398,480,-1],[432,468,1],[495,565,-1]],trees:[
+   // East side, up to the walk and behind it.
+   [-655,-636,10,'plane'],[-632,-622,13,'plane'],[-598,-572,14,'plane'],[-600,-588,22,'plane'],[-555,-515,20,'young',0,10],[-478,-440,16,'plane',14],[-432,-408,12,'plane'],[-440,-405,25,'plane',14],
+   [-401,-392,11,'plane'],[-368,-333,23,'plane'],[-328,-305,10,'plane'],[-300,-262,21,'plane'],[-248,-222,11,'plane',24],[-206,-165,10,'plane',6],[-155,-130,14,'young',0,9],[-125,-68,13,'plane'],
+   [-60,25,10,'plane'],[-35,78,27,'young',0,5.8],[37,95,9,'plane'],[102,165,7,'plane',8],[165,215,10,'plane'],[225,255,9,'plane'],[278,330,10,'plane'],
+   [332,376,10,'plane'],[388,396,11,'plane'],[350,360,26,'plane'],[380,395,28,'plane',8],[410,428,10,'pine'],[415,490,25,'plane',10,12],[470,495,12,'pine',0,7],[500,548,14,'fir',0,7],[640,655,17,'young'],
+   // West side.
+   [-645,-625,-32,'plane',8],[-618,-588,-26,'plane',8],[-470,-405,-22,'plane'],[-325,-257,-24,'fir',0,8],[-255,-212,-23,'young'],[-208,-168,-23,'plane'],[-135,-128,-24,'young'],[-122,-112,-26,'plane'],
+   [-98,-48,-23,'plane'],[-38,-28,-24,'young'],[-20,-3,-24,'plane'],[0,86,-23,'fir',0,6],[88,214,-23,'plane'],[228,265,-26,'plane',6],[336,420,-39,'fir',0,7],[445,465,-28,'young'],[502,556,-27,'fir',0,7]
+  ]}
+ ],
  // [x, z, road] of every light, at the node where the traffic waits.
  signals:[[-378,-595,21],[526,-491,121],[602,-501,137],[559,-537,59],[-499,-573,113],[-137,-572,137],[-156,-554,121],[-460,-622,23],[-457,-602,3],[-455,-590,120],
-  [-406,-555,3],[-166,-564,136],[-396,-585,120],[556,-465,20],[-495,-585,121],[-398,-554,18],[38,-536,121],[58,-554,137]],
- // Crowns seen from the air, along the line of the street given above: [from x, to x, metres across
- // the line (minus is north), kind, depth of a grove]. Gaps between them are real gaps.
- trees:[
-  [-660,-645,-20,'plane'],[-627,-607,-20,'plane'],[-456,-410,-24,'pine',18],[-379,-347,-22,'plane'],[-330,-307,-20,'plane'],[-284,-240,-20,'plane'],[-221,-185,-20,'plane'],
-  [-181,-102,-20,'plane'],[-96,-49,-20,'plane'],[-36,0,-20,'plane'],[0,275,-20,'plane'],[190,245,-33,'plane'],[284,347,-20,'plane'],[349,414,-20,'plane'],[421,485,-21,'plane'],
-  [504,530,-21,'plane'],[534,547,-21,'plane'],[580,660,-20,'plane'],
-  [-660,-552,17,'plane',26],[-520,-500,26,'young'],[-475,-412,23,'fir',14],[-389,-356,26,'plane',12],[-335,-306,17,'plane'],[-295,-284,18,'plane'],[-276,-227,17,'plane'],
-  [-217,-167,18,'young'],[-162,-155,18,'plane'],[-139,-95,17,'young'],[-65,-47,18,'plane'],[-44,-24,18,'plane'],[-15,17,18,'plane'],[27,45,18,'plane'],[48,55,17,'young'],
-  [69,75,18,'plane'],[81,98,18,'plane'],[108,190,18,'plane'],[194,208,18,'plane'],[217,250,17,'plane'],[252,290,18,'plane'],[307,316,18,'young'],[347,375,19,'plane'],
-  [385,412,18,'plane'],[414,427,18,'plane'],[430,437,19,'young'],[455,464,18,'young'],[467,496,20,'plane',8],[500,517,34,'plane'],[527,534,16,'young'],[567,582,24,'plane',14],
-  [585,660,19,'plane',22]
- ],
- stops:[[-558,-612],[-308,-561],[-297,-588],[64,-534],[-48,-564],[445,-517]]
+  [-406,-555,3],[-166,-564,136],[-396,-585,120],[556,-465,20],[-495,-585,121],[-398,-554,18],[38,-536,121],[58,-554,137],
+  // Furqat at Islom Karimov.
+  [-600,506,2],[-613,501,123],[-472,543,114],[-454,568,2],[-426,572,19],[-627,572,114],
+  // Islom Karimov at Furqat and at Olmazor.
+  [-587,528,117],[-422,537,117],[-456,556,138],[-409,570,69],[419,601,69],[485,587,117],[444,557,59],[460,627,20],
+  // Olmazor at Zargar and at Uqchi, and its left turn into Islom Karimov.
+  [517,-166,59],[526,-137,20],[477,245,59],[489,287,178],[483,287,20],[457,558,185]]
 }
 
 function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=typeof touchDevice!=='undefined'&&touchDevice}){
@@ -29,10 +85,21 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  let seed=4177
  const random=()=>(seed=seed*16807%2147483647)/2147483647
  const clamp=(v,a,b)=>max(a,min(b,v))
- const here=(road,x,z,dx,dz)=>road.kind==='main'&&tashkentStreets.ready.some(q=>q.name.test(road.name||'')||abs(z-q.at-q.slope*x)<q.reach&&abs(dx+dz*q.slope)>.94)
- const ready=road=>road.p.some((q,i)=>{
-  const p=road.p[i-1],l=p?hypot(q[0]-p[0],q[1]-p[1]):0
-  return l>12&&here(road,q[0],q[1],(q[0]-p[0])/l,(q[1]-p[1])/l)
+ const streets=tashkentStreets.ready
+ // Position along a street and across it, and back.
+ const measure=(q,x,z)=>{const s=q.along==='x'?x:z;return [s,(q.along==='x'?z:x)-q.at-q.slope*s]}
+ const spot=(q,s,u)=>{const o=q.at+q.slope*s+u;return q.along==='x'?[s,o]:[o,s]}
+ // The street that a point of a road belongs to; the first one listed wins where they cross.
+ const here=(road,x,z,dx,dz)=>road.kind==='service'?undefined:streets.find(q=>{
+  if(road.kind!=='main'&&!q.also?.test(road.name))return false
+  if(q.name?.test(road.name||''))return true
+  const [s,u]=measure(q,x,z)
+  return s>=(q.from??-Infinity)&&s<=(q.to??Infinity)&&abs(u)<q.reach&&abs(q.along==='x'?dx+dz*q.slope:dz+dx*q.slope)>.94
+ })
+ const ready=(road,q)=>road.p.some((b,i)=>{
+  const a=road.p[i-1],n=a?Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/12):0
+  for(let k=0;k<=n&&n;k++)if(here(road,a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n,(b[0]-a[0])/hypot(b[0]-a[0],b[1]-a[1]),(b[1]-a[1])/hypot(b[0]-a[0],b[1]-a[1]))===q)return true
+  return false
  })
  const edge=bounds.x1-4,outside=(x,z)=>abs(x)>edge||abs(z)>edge
 
@@ -62,6 +129,8 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   return false
  }
  const pit=(x,z,road)=>{const q=ground.zone(x,z);return !!q&&(q.open||!!(road.deep&q.bit))}
+ // The same with some room, for things that must clear the wall of an open ramp.
+ const pitNear=(x,z,road,r)=>pit(x,z,road)||[[r,0],[-r,0],[0,r],[0,-r],[r*.7,r*.7],[r*.7,-r*.7],[-r*.7,r*.7],[-r*.7,-r*.7]].some(([u,v])=>ground.zone(x+u,z+v)?.open)
  const covered=(x,z,id,pad)=>near(x,z,(s,d,r)=>s.road&&s.id!==id&&d<r+pad)
  const onZebra=(x,z,r=3)=>near(x,z,(s,d)=>s.zebra&&d<r)
  const onPath=(x,z,pad)=>near(x,z,(s,d)=>s.path&&d<s.path/2+pad)
@@ -133,7 +202,7 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  }
 
  // --- Flat layers painted over the ground of tashkent.js, which wrote the depth.
- function flat(map,tile,order){
+ function flat(map,tile,order,kind){
   const position=[],normal=[],uv=[],colour=[],tone=new T.Color()
   return {
    tri(p,q,r,c){
@@ -143,18 +212,18 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
    },
    quad(p,q,r,s,c){this.tri(p,q,r,c);this.tri(p,r,s,c)},
    done(){
-    if(position.length)mesh([['position',position,3],['normal',normal,3],['uv',uv,2],['color',colour,3]],new T.MeshLambertMaterial({map,vertexColors:true,depthWrite:false}),order)
+    if(position.length)mesh([['position',position,3],['normal',normal,3],['uv',uv,2],['color',colour,3]],tashkentGround.look(new T.MeshLambertMaterial({map,vertexColors:true,depthWrite:false}),kind),order)
    }
   }
  }
  const speckle=(g,s,n,low,high,a,size)=>{for(let i=0;i<n;i++){const c=low+random()*(high-low)|0;g.fillStyle='rgba('+c+','+c+','+c+','+a+')';g.fillRect(random()*s,random()*s,size,size)}}
- const lawn=flat(picture(256,(g,s)=>{g.fillStyle='#b4b4b4';g.fillRect(0,0,s,s);speckle(g,s,16000,60,250,.25,2)}),4,-8)
+ const lawn=flat(picture(256,(g,s)=>{g.fillStyle='#b4b4b4';g.fillRect(0,0,s,s);speckle(g,s,16000,60,250,.25,2)}),4,-8,'lawn')
  const tiles=flat(picture(256,(g,s)=>{
   g.fillStyle='#d0d0d0';g.fillRect(0,0,s,s)
   for(let j=0;j<8;j++)for(let i=-1;i<4;i++){const c=185+random()*55|0;g.fillStyle='rgb('+c+','+c+','+c+')';g.fillRect(i*64+(j%2)*32+1,j*32+1,62,30)}
   speckle(g,s,4000,90,250,.16,2)
- }),1.6,-7)
- const GRASS=0x5f8a42,BRICK=0xa8604c,PAVE=0xb9ab98
+ }),1.6,-7,'hard')
+ const GRASS=0x7b9152,BRICK=0xa8604c,PAVE=0xb9ab98,CONCRETE=0xc4c0b8
  // --- Traffic lights: where the driver stops, before the crossing that belongs to the light.
  const posts=[]
  for(const [x,z,id] of tashkentStreets.signals){
@@ -237,16 +306,20 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   const place=u=>[o.x+o.dx*.8-o.dz*u,o.z+o.dz*.8+o.dx*u]
   let side=0
   // On the right, or on the left where another road runs along the right side.
-  for(const k of [1,-1])for(const r of [1,1.6,2.4,3.4]){const u=k*(o.w/2+r),q=place(u);if(!side&&!covered(...q,-1,.35)&&!hits(...q,.2)&&!pit(...q,roads[o.id]))side=u}
+  // Where a side carriageway joins, the pole stands beyond it, unless its own light serves both.
+  const beyond=here(roads[o.id],o.x,o.z,o.dx,o.dz)?.also&&!posts.some(p=>p.pole&&p.dx*o.dx+p.dz*o.dz>.9&&hypot(p.x-o.x,p.z-o.z)<14)?[5,6,7,8,9,10]:[]
+  for(const k of [1,-1])for(const r of [1,1.6,2.4,3.4,...beyond]){const u=k*(o.w/2+r),q=place(u);if(!side&&!covered(...q,-1,.35)&&!hits(...q,.2)&&!pitNear(...q,roads[o.id],.6))side=u}
   if(!side)continue
-  const [x,z]=place(side),y=surface(x,z),reach=(side>0?1:-1)*clamp(o.w*.55+1,3.6,9)
+  const [x,z]=place(side),y=surface(x,z),reach=(side>0?1:-1)*max(clamp(o.w*.55+1,3.6,9),abs(side)-o.w/2>4?abs(side)-o.w/2+2:0)
   o.pole=[x,z]
   set('mast',x,y,z,facing(o));set('arm',x,y,z,facing(o),reach)
   for(const q of abs(reach)>5?[.97,.52]:[.95]){const [X,Z]=place(side-reach*q);head(o,X,y+5.7+.25*q,Z)}
   head(o,x-o.dx*.24,y+3,z-o.dz*.24)
   stand({x,z,y:y+3,w:.3,h:6,d:.3})
  }
+ const bins=[]
  function putBin(x,z,o){
+  bins.push([x,z])
   const y=surface(x,z)
   // Its opening looks away from the traffic.
   set('bin',x,y,z,atan2(-o.dz,o.dx))
@@ -255,25 +328,25 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
 
  // --- Bus stops: light roof on posts, glass back, bench and the blue sign.
  const stops=[]
- for(const [x,z] of tashkentStreets.stops){
+ for(const street of streets)for(const [x,z] of street.stops){
   let best={d:Infinity}
   roads.forEach((road,id)=>{
-   if(!ready(road))return
+   if(!ready(road,street))return
    const l=locate(road.p,x,z),o=at(road.p,l.s),d=l.d-o.w/2
-   if(d<best.d&&o.w>7&&here(road,o.x,o.z,o.dx,o.dz)&&!pit(o.x,o.z,road))best={...o,d,id,s:l.s}
+   if(d<best.d&&o.w>7&&here(road,o.x,o.z,o.dx,o.dz)===street&&!pit(o.x,o.z,road))best={...o,d,id,s:l.s}
   })
   // Look along the kerb for room.
-  let spot=null
+  let place=null
   for(const shift of [0,6,-6,12,-12,18,-18,26,-26,36,-36,48,-48]){
    const s=best.s+shift
-   if(spot||s<8||s>lengthOf(roads[best.id].p)-8)continue
+   if(place||s<8||s>lengthOf(roads[best.id].p)-8)continue
    const o=at(roads[best.id].p,s)
    const clear=[-4,-2,0,2,4].every(k=>[.7,2.2,3.4].every(r=>{const u=o.w/2+r,X=o.x+o.dx*k-o.dz*u,Z=o.z+o.dz*k+o.dx*u;return !covered(X,Z,best.id,.2)&&!onZebra(X,Z,4)&&!outside(X,Z)&&!hits(X,Z,.2)&&!pit(X,Z,roads[best.id])}))
-   if(clear)spot={...o,id:best.id,s}
+   if(clear)place={...o,id:best.id,s}
   }
-  if(!spot||stops.some(q=>hypot(q.x-spot.x,q.z-spot.z)<25))continue
-  stops.push(spot)
-  const o=spot,put=(k,r)=>{const u=o.w/2+r;return [o.x+o.dx*k-o.dz*u,o.z+o.dz*k+o.dx*u]}
+  if(!place||stops.some(q=>hypot(q.x-place.x,q.z-place.z)<25))continue
+  stops.push(place)
+  const o=place,put=(k,r)=>{const u=o.w/2+r;return [o.x+o.dx*k-o.dz*u,o.z+o.dz*k+o.dx*u]}
   const [cx,cz]=put(0,2.4),y=surface(cx,cz)+.02
   set('shelter',cx,y,cz,facing(o))
   const [ax,az]=put(3,2.4)
@@ -342,9 +415,9 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   fan(1,0,0x9aa0a3,true)
  }
  // A post with signs one above the other, seen by the driver of o.
- function post(o,u,list){
+ function post(o,u,list,room=.3){
   const X=o.x-o.dz*u,Z=o.z+o.dx*u
-  if(outside(X,Z)||covered(X,Z,-1,.3)||onZebra(X,Z,2.2)||hits(X,Z,.3)||pit(X,Z,roads[o.id]))return false
+  if(outside(X,Z)||covered(X,Z,-1,.3)||covered(X,Z,o.id,room)||onZebra(X,Z,2.2)||hits(X,Z,.3)||pitNear(X,Z,roads[o.id],.8))return false
   const y=surface(X,Z)
   set('pole',X,y,Z,facing(o))
   list.forEach((name,i)=>sign(name,X-o.dx*.05,y+2.85-i*.78,Z-o.dz*.05,facing(o),name==='main'?.9:.7,name==='main'?.9:.7))
@@ -362,21 +435,23 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   if(own>=0)sign('n'+own,x-o.dz*.14,y+4.62,z+o.dx*.14,atan2(-o.dz,o.dx),1.7,.23)
  }
  // Crossing signs beside the zebras, and along the way the main road and no stopping signs.
- roads.forEach((road,id)=>{
-  if(!ready(road))return
+ for(const street of streets)roads.forEach((road,id)=>{
+  if(!ready(road,street))return
+  // The tip between a slip road and its street is too narrow for a post.
+  const room=street.islands?1.5:.3
   let was=false,last=-50,plain=20,n=0
   walk(road.p,1,(x,z,dx,dz,w,even,s)=>{
-   if(!here(road,x,z,dx,dz))return
+   if(here(road,x,z,dx,dz)!==street)return
    const on=onZebra(x,z,2),o=k=>({...at(road.p,clamp(s+k,0,lengthOf(road.p))),id})
    plain++
    if(on&&!was&&s-last>20){
     last=s
     const light=posts.find(p=>p.id===id&&p.pole&&abs(p.s-s)<16)
     if(light)sign('cross',light.pole[0]-dx*.14-dz*.5,surface(...light.pole)+3,light.pole[1]-dz*.14+dx*.5,facing({dx,dz}),.7,.7)
-    else{const q=o(-1);post(q,q.w/2+.7,['cross'])}
+    else{const q=o(-1);post(q,q.w/2+.7,['cross'],room)}
    }
    was=on
-   if(plain>=95&&!on&&!nearStop(x-dz*(w/2+1),z+dx*(w/2+1),6)&&post(o(0),w/2+1.35,n%2?['stop']:['main','stop'])){plain=0;n++}
+   if(plain>=95&&!on&&!nearStop(x-dz*(w/2+1),z+dx*(w/2+1),6)&&post(o(0),w/2+1.35,n%2?['stop']:['main','stop'].slice(road.kind==='main'?0:1),room)){plain=0;n++}
   })
  })
 
@@ -513,45 +588,104 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   finish()
  }
 
+ // --- Lawn between the carriageways of one street, from the left kerb of each to the next road, or
+ // to the wall of an open ramp.
+ const during=(list,q,x,z)=>{const [s,u]=measure(q,x,z);return list?.find(([from,to,side])=>s>=from&&s<=to&&(!side||side*u>0))}
+ function islands(street,road,id){
+  let last=null
+  walk(road.p,2,(x,z,dx,dz,w)=>{
+   const e=u=>[x+dz*(w/2+u),z-dx*(w/2+u)]
+   let gap=.3
+   if(here(road,x,z,dx,dz)!==street||pit(x,z,road)){last=null;return}
+   while(gap<45&&!covered(...e(gap),id,0)&&!pitNear(...e(gap),road,.4)&&!outside(...e(gap)))gap+=.3
+   const now={e,gap:gap-.5,ok:gap>1.4&&gap<45&&!onZebra(...e(gap/2),3)}
+   if(last?.ok&&now.ok&&abs(gap-.5-last.gap)<4&&hypot(e(0)[0]-last.e(0)[0],e(0)[1]-last.e(0)[1])<4){
+    // In pieces, so that wide lawns bend with the ground.
+    const n=Math.ceil(max(gap,last.gap)/3),at=(q,k)=>q.e(.26+(q.gap-.26)*k/n)
+    const paved=gap<6&&during(street.concrete,street,x,z)
+    for(let k=0;k<n;k++)(paved?tiles:lawn).quad(at(last,k),at(now,k),at(now,k+1),at(last,k+1),paved?CONCRETE:GRASS)
+   }
+   last=now
+  })
+ }
  // --- Verges, from the kerb outwards: brick walk, low kerb, hedge, lawn with old trees. A surveyed
  // walk close to the kerb takes the place of the brick, and the planting moves behind it.
- roads.forEach((road,id)=>{
-  if(!ready(road))return
+ const inner=(e,road,id,street)=>{
+  for(let u=.6;u<26;u+=.6){const q=e(u);if(pitNear(...q,road,.4)||near(...q,(s,d,r)=>s.road&&(s.road.kind==='main'||street.also?.test(s.road.name))&&s.id!==id&&d<r))return true}
+  return false
+ }
+ function verges(street,road,id){
   let last=null,sinceBin=30
   walk(road.p,2,(x,z,dx,dz,w)=>{
-   if(!here(road,x,z,dx,dz)){last=null;return}
+   if(here(road,x,z,dx,dz)!==street){last=null;return}
    sinceBin+=2
    const e=u=>[x-dz*(w/2+u),z+dx*(w/2+u)]
    const open=u=>{const q=e(u);return !outside(...q)&&!pit(...q,road)&&!covered(...q,id,.35)&&!taken(...q)&&!onZebra(...q,3.4)}
    let room=0,from=Infinity,to=0
-   if(open(.3))for(room=.5;room<6.5&&open(room+.5);)room+=.5
+   if(open(.3))for(room=.5;room<(street.lawn||6.5)&&open(room+.5);)room+=.5
    for(let u=.3;u<room;u+=.25)if(onPath(...e(u),-.05)){if(from===Infinity)from=u;if(u-to<.6||!to)to=u}
-   const behind=from<3.6,base=behind?to+.2:1.57,limit=behind?room:min(room,from)
-   const now={e,base,limit,room,from,ok:limit-base>=1.2&&!nearStop(...e(2),1)}
+   // Towards another carriageway there is only the lawn of the island.
+   if(street.islands&&(inner(e,road,id,street)||during(street.bare,street,...e(1)))){last=null;return}
+   const red=during(street.brick,street,...e(1))
+   const behind=from<3.6,base=behind?to+.2:street.islands?.33:1.57,limit=behind?room:min(room,from)
+   const slabs=during(street.paved,street,...e(1))
+   const now={e,base,limit,room,from,red,slabs,ok:limit-base>=1.2&&!nearStop(...e(2),1)}
    if(last&&now.ok&&last.ok&&hypot(e(0)[0]-last.e(0)[0],e(0)[1]-last.e(0)[1])<4&&abs(base-last.base)<1.3){
     const strip=(layer,a,c,colour)=>layer.quad(last.e(a(last)),e(a(now)),e(c(now)),last.e(c(last)),colour)
-    if(!behind)strip(tiles,()=>.26,()=>1.5,BRICK)
+    if(slabs){
+     const n=Math.ceil(max(limit,last.limit)/3),at=k=>q=>.26+(q.limit-.26)*k/n
+     if(slabs===last.slabs)for(let k=0;k<n;k++)strip(tiles,at(k),at(k+1),PAVE)
+    }else if(street.islands){if(behind&&from>.8&&last.from>.8&&last.from<6.6)strip(lawn,()=>.26,q=>q.from,GRASS)}
+    else if(!behind)strip(tiles,()=>.26,()=>1.5,BRICK)
     else if(from>.8&&last.from>.8&&last.from<6.6)strip(tiles,()=>.26,q=>q.from,BRICK)
-    strip(lawn,q=>q.base,q=>min(q.limit,q.base+2.8),GRASS)
-    edging(last.e(last.base),e(base))
-    if(!hits(...e(base+.5),.3))hedge(last.e(last.base+.5),e(base+.5),.45+random()*.12,.7)
-    if(!behind&&from>6.4&&room>=6)strip(tiles,()=>4.4,()=>6,PAVE)
+    if(slabs);// the slabs are down already
+    else if(red&&red===last.red&&min(limit,last.limit)>red[3]+1){
+     strip(lawn,q=>q.base,()=>red[3],GRASS);strip(tiles,()=>red[3],q=>min(q.limit,red[4]),BRICK)
+    }else if(street.lawn){
+     // In pieces, like the lawn of the islands.
+     const n=Math.ceil(max(limit-base,last.limit-last.base)/3),at=k=>q=>q.base+(q.limit-q.base)*k/n
+     for(let k=0;k<n;k++)strip(lawn,at(k),at(k+1),GRASS)
+    }else strip(lawn,q=>q.base,q=>min(q.limit,q.base+2.8),GRASS)
+    if(!street.islands)edging(last.e(last.base),e(base))
+    if(!street.islands&&!hits(...e(base+.5),.3))hedge(last.e(last.base+.5),e(base+.5),.45+random()*.12,.7)
+    if(!street.islands&&!behind&&from>6.4&&room>=6)strip(tiles,()=>4.4,()=>6,PAVE)
    }
    last=now
    if(!now.ok)return
-   if(sinceBin>=62){const q=e(behind?to-.1:room>6?4.7:1.25);if(!hits(...q,.4)&&!covered(...q,-1,.4)){sinceBin=0;putBin(...q,{dx,dz})}}
+   if(sinceBin>=62){const q=e(street.lawn&&!behind?min(limit+.4,red?red[4]+.3:99):behind?to-.1:room>6?4.7:1.25);if(!hits(...q,.4)&&!covered(...q,-1,.4)&&!(street.islands&&bins.some(p=>hypot(p[0]-q[0],p[1]-q[1])<25))){sinceBin=0;putBin(...q,{dx,dz})}}
   })
- })
+ }
  // The surveyed trees. A trunk that would stand on a road or a walk moves away from the street.
- for(const [from,to,across,kind,depth=0] of tashkentStreets.trees){
-  const {at:start,slope}=tashkentStreets.ready[0],side=Math.sign(across),step={plane:8,fir:10}[kind]||6,n=max(1,Math.round((to-from)/step))
-  for(let row=0;row<=depth;row+=step)for(let i=0;i<n;i++){
-   const x=from+(i+.5)*(to-from)/n+(random()-.5)*2,jitter=depth?(random()-.5)*3:(random()-.5)*.8
-   for(let u=abs(across)-2+row+jitter,k=0;k<16;k++,u+=.5){
-    const z=start+slope*x+side*u
-    if(outside(x,z)||pit(x,z,roads[0])||covered(x,z,-1,.9)||onZebra(x,z,3.4)||onPath(x,z,.5)||taken(x,z,.6)||hits(x,z,.8)||nearStop(x,z,.5)||posts.some(p=>p.pole&&hypot(p.pole[0]-x,p.pole[1]-z)<4))continue
-    if(!small||random()<.5)grow(kind,x,z)
-    break
+ function rows(street){
+  for(const [from,to,across,kind,depth=0,step={plane:8,fir:10}[kind]||6] of street.trees){
+   const side=Math.sign(across),n=max(1,Math.round((to-from)/step))
+   for(let row=0;row<=depth;row+=step)for(let i=0;i<n;i++){
+    const s=from+(i+.5)*(to-from)/n+(random()-.5)*2,jitter=depth?(random()-.5)*3:(random()-.5)*.8
+    for(let u=abs(across)-2+row+jitter,k=0;k<16;k++,u+=.5){
+     const [x,z]=spot(street,s,side*u)
+     if(outside(x,z)||pitNear(x,z,roads[0],kind==='plane'?1.2:2.8)||covered(x,z,-1,.9)||onZebra(x,z,3.4)||onPath(x,z,.5)||taken(x,z,.6)||hits(x,z,.8)||nearStop(x,z,.5)||posts.some(p=>p.pole&&hypot(p.pole[0]-x,p.pole[1]-z)<4))continue
+     if(!small||random()<.5)grow(kind,x,z)
+     break
+    }
+   }
+  }
+ }
+ // Every bed of 80 m has two versions: swaying trees nearby, one still mesh of plain ones further away.
+ const shade=new T.Color(),all=[]
+ for(const street of streets){
+  if(street.islands)roads.forEach((road,id)=>{if(ready(road,street))islands(street,road,id)})
+  roads.forEach((road,id)=>{if(ready(road,street))verges(street,road,id)})
+  rows(street)
+  for(const q of Object.values(kinds))if(!q.plain){
+   const m=q.make,wide=m.masses.length>4?[0,1,2,3].map(i=>m.masses[i].map((v,k)=>k>2?v*1.18:v)):m.masses
+   q.plain=plant({...m,limbs:[],sides:3,masses:wide,cards:18,size:m.size*1.75}).attributes
+  }
+  // Size, turn and tint are drawn street by street, so a new street leaves the others as they were.
+  for(const bed of forest.values())for(const [kind,list] of Object.entries(bed)){
+   const tones=kinds[kind].tones
+   for(const t of list)if(!t.tint){
+    t.wide=t.h*(.92+random()*.16);t.turn=random()*6.28
+    t.tint=shade.setHex(tones[random()*tones.length|0]).multiplyScalar(.9+random()*.25).clone();all.push(t)
    }
   }
  }
@@ -569,22 +703,14 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   b.root.add(m)
  }
  tashkentCells(T,b.root,{position:[hedges.position,3],normal:[hedges.normal,3],uv:[hedges.uv,2],color:[hedges.colour,3],bark:[hedges.bark,1]},leaves,{cell:220})
- const shade=new T.Color(),all=[]
- // Every bed of 80 m has two versions: swaying trees nearby, one still mesh of plain ones further away.
- for(const q of Object.values(kinds)){
-  const m=q.make,wide=m.masses.length>4?[0,1,2,3].map(i=>m.masses[i].map((v,k)=>k>2?v*1.18:v)):m.masses
-  q.plain=plant({...m,limbs:[],sides:3,masses:wide,cards:18,size:m.size*1.75}).attributes
- }
  const point=new T.Vector3(),turned=new T.Matrix3()
  for(const bed of forest.values()){
   const close=new T.Group(),far={position:[],normal:[],uv:[],color:[],bark:[]}
   for(const [kind,list] of Object.entries(bed)){
    const q=kinds[kind],p=q.plain,m=new T.InstancedMesh(q.geometry,leaves,list.length)
    list.forEach((t,i)=>{
-    const wide=t.h*(.92+random()*.16)
-    pose.position.set(t.x,t.y,t.z);pose.rotation.set(0,random()*6.28,0);pose.scale.set(wide,t.h,wide);pose.updateMatrix()
-    shade.setHex(q.tones[random()*q.tones.length|0]).multiplyScalar(.9+random()*.25)
-    m.setMatrixAt(i,pose.matrix);m.setColorAt(i,shade);all.push(t)
+    pose.position.set(t.x,t.y,t.z);pose.rotation.set(0,t.turn,0);pose.scale.set(t.wide,t.h,t.wide);pose.updateMatrix()
+    shade.copy(t.tint);m.setMatrixAt(i,pose.matrix);m.setColorAt(i,shade)
     turned.getNormalMatrix(pose.matrix)
     for(let v=0;v<p.position.count;v++){
      const bark=p.bark.getX(v)
