@@ -80,44 +80,125 @@ const profile=selectPhysics()
 const wheels=[]
 const model=buildRoadCar(T,car,wheels,panels,profile)
 const {shadow,interior,eye}=model
+// Bounds of every BLOCK corners in a row, or of the corners that as many triangles use.
+const BLOCK=512
+function blocks({array:p,count},index=null){
+ const step=index?3*BLOCK:BLOCK,length=index?index.length:count,out=new Float32Array(6*Math.ceil(length/step))
+ for(let i=0;i<length;i++){
+  const o=6*Math.floor(i/step),k=3*(index?index[i]:i)
+  if(i%step===0){out.fill(Infinity,o,o+3);out.fill(-Infinity,o+3,o+6)}
+  for(let j=0;j<3;j++){out[o+j]=Math.min(out[o+j],p[k+j]);out[o+3+j]=Math.max(out[o+3+j],p[k+j])}
+ }
+ return out
+}
+const meets=(b,o,q)=>b[o]<=q[3]&&b[o+3]>=q[0]&&b[o+1]<=q[4]&&b[o+4]>=q[1]&&b[o+2]<=q[5]&&b[o+5]>=q[2]
 // Bake each panel into car space so adjoining surfaces crease together.
 for(const m of panels){
  m.updateMatrix()
  const g=m.geometry
  g.applyMatrix4(m.matrix)
  m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.setScalar(1)
- m.userData.original=g.attributes.position.array.slice()
- g.setAttribute('color',new T.BufferAttribute(new Float32Array(m.userData.original.length).fill(1),3))
+ g.computeVertexNormals()
+ m.userData.corners=blocks(g.attributes.position)
+ m.userData.faces=blocks(g.attributes.position,g.index.array)
+ // Room for the deepest dent, so that it never has to be measured again.
+ g.computeBoundingSphere()
+ g.boundingSphere.radius+=.83
+ g.setAttribute('color',new T.BufferAttribute(new Uint8Array(g.attributes.position.count*4).fill(255),4,true))
  m.material.vertexColors=true
 }
+// 1: the corner itself moved, 2: only its normal changes.
+const touched=new Uint8Array(Math.max(...panels.map(m=>m.geometry.attributes.position.count)))
+// A model has hundreds of thousands of corners. A hit works out and sends to the graphics card
+// only those around the dent; doing all of them every time stopped the picture.
 function reshape(hit){
- const force=hit?T.MathUtils.clamp((hit.speed-2)/30,0,1):0
+ const {clamp,smoothstep}=T.MathUtils
+ const force=hit?clamp((hit.speed-2)/30,0,1):0
  if(hit&&!force)return
- const radius=.44+force*.83
+ const radius=.44+force*.83,high=radius/1.32
+ const reach=hit&&[hit.localX-radius,.56-high,hit.localZ-radius,hit.localX+radius,.56+high,hit.localZ+radius]
  for(const m of panels){
-  const g=m.geometry,{position:p,color}=g.attributes,base=m.userData.original
-  if(!hit){
-   p.array.set(base);color.array.fill(1)
-  }else{
-   for(let i=0;i<p.count;i++){
-    const X=base[3*i],Y=base[3*i+1],Z=base[3*i+2]
-    const dist=Math.hypot(X-hit.localX,(Y-.56)*1.32,Z-hit.localZ)
-    if(dist>=radius)continue
-    const weight=force*(1-T.MathUtils.smoothstep(dist,0,radius))
-    const fold=Math.sin(17*X+13*Z+Y*8)*Math.cos(19*Y-4*Z)
-    const depth=weight*(.49+.10*fold)
-    const dx=T.MathUtils.clamp(p.getX(i)-X+hit.inX*depth,-.48,.48)
-    const dz=T.MathUtils.clamp(p.getZ(i)-Z+hit.inZ*depth,-.64,.64)
-    const dy=T.MathUtils.clamp(p.getY(i)-Y+weight*(.13*fold+.05),-.14,.18)
-    p.setXYZ(i,X+dx,Y+dy,Z+dz)
-    const shade=Math.max(.14,color.getX(i)-weight*(.65+.25*fold))
-    color.setXYZ(i,shade,shade,shade)
+  const data=m.userData,{corners}=data,g=m.geometry,{position,normal,color}=g.attributes,p=position.array,c=color.array,count=position.count
+  // The undamaged shape is kept only for parts that were hit.
+  if(!hit&&!data.original)continue
+  const area=reach||data.dent
+  let base=data.original,any=false
+  for(let o=0;o<corners.length;o+=6){
+   if(!meets(corners,o,area))continue
+   if(!any){any=true;touched.fill(0,0,count);base??=data.original=p.slice()}
+   for(let i=o/6*BLOCK,end=Math.min(count,i+BLOCK);i<end;i++){
+    const k=3*i,X=base[k],Y=base[k+1],Z=base[k+2]
+    if(!hit){
+     if(p[k]===X&&p[k+1]===Y&&p[k+2]===Z&&c[4*i]===255)continue
+     p[k]=X;p[k+1]=Y;p[k+2]=Z
+     c[4*i]=c[4*i+1]=c[4*i+2]=255
+    }else{
+     const x=X-hit.localX,y=(Y-.56)*1.32,z=Z-hit.localZ,square=x*x+y*y+z*z
+     if(square>=radius*radius)continue
+     const weight=force*(1-smoothstep(Math.sqrt(square),0,radius))
+     const fold=Math.sin(17*X+13*Z+Y*8)*Math.cos(19*Y-4*Z)
+     const depth=weight*(.49+.10*fold)
+     p[k]=X+clamp(p[k]-X+hit.inX*depth,-.48,.48)
+     p[k+1]=Y+clamp(p[k+1]-Y+weight*(.13*fold+.05),-.14,.18)
+     p[k+2]=Z+clamp(p[k+2]-Z+hit.inZ*depth,-.64,.64)
+     c[4*i]=c[4*i+1]=c[4*i+2]=Math.round(255*Math.max(.14,c[4*i]/255-weight*(.65+.25*fold)))
+    }
+    touched[i]=1
    }
   }
-  p.needsUpdate=color.needsUpdate=true
-  g.computeVertexNormals()
-  g.computeBoundingSphere()
+  if(!any)continue
+  if(hit)data.dent=data.dent?data.dent.map((v,i)=>i<3?Math.min(v,reach[i]):Math.max(v,reach[i])):reach
+  smoothDent(g.index.array,data.faces,area,base,p,normal.array,count)
+  if(!hit)data.original=data.dent=null
+  send(count,position,normal,color)
  }
+}
+// The same sum as computeVertexNormals(), for the touched corners and their neighbours.
+function smoothDent(index,faces,area,base,p,n,count){
+ // Where the neighbours are; triangles that use one of them cannot lie outside.
+ const wide=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]
+ const reach=i=>{
+  touched[i]||=2
+  for(let j=0;j<3;j++){const v=base[3*i+j];if(v<wide[j])wide[j]=v;if(v>wide[3+j])wide[3+j]=v}
+ }
+ for(let o=0;o<faces.length;o+=6){
+  if(!meets(faces,o,area))continue
+  for(let i=o/2*BLOCK,end=Math.min(index.length,i+3*BLOCK);i<end;i+=3){
+   const a=index[i],b=index[i+1],c=index[i+2]
+   if(touched[a]===1||touched[b]===1||touched[c]===1){reach(a);reach(b);reach(c)}
+  }
+ }
+ for(let i=0;i<count;i++)if(touched[i])n[3*i]=n[3*i+1]=n[3*i+2]=0
+ for(let o=0;o<faces.length;o+=6){
+  if(!meets(faces,o,wide))continue
+  for(let i=o/2*BLOCK,end=Math.min(index.length,i+3*BLOCK);i<end;i+=3){
+   const a=index[i],b=index[i+1],c=index[i+2]
+   if(!(touched[a]|touched[b]|touched[c]))continue
+   const bx=p[3*b],by=p[3*b+1],bz=p[3*b+2]
+   const ux=p[3*c]-bx,uy=p[3*c+1]-by,uz=p[3*c+2]-bz,vx=p[3*a]-bx,vy=p[3*a+1]-by,vz=p[3*a+2]-bz
+   const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx
+   if(touched[a]){n[3*a]+=x;n[3*a+1]+=y;n[3*a+2]+=z}
+   if(touched[b]){n[3*b]+=x;n[3*b+1]+=y;n[3*b+2]+=z}
+   if(touched[c]){n[3*c]+=x;n[3*c+1]+=y;n[3*c+2]+=z}
+  }
+ }
+ for(let i=0;i<count;i++)if(touched[i]){
+  const k=1/(Math.sqrt(n[3*i]**2+n[3*i+1]**2+n[3*i+2]**2)||1)
+  n[3*i]*=k;n[3*i+1]*=k;n[3*i+2]*=k
+ }
+}
+// Neighbouring stretches go together: many tiny uploads cost more than a few larger ones.
+function send(count,...attributes){
+ let from=-1,to=-1
+ const flush=()=>{for(const a of attributes)a.addUpdateRange(from*a.itemSize,(to-from+1)*a.itemSize)}
+ for(let i=0;i<count;i++)if(touched[i]){
+  if(from>=0&&i-to>4096){flush();from=i}
+  if(from<0)from=i
+  to=i
+ }
+ if(from<0)return
+ flush()
+ for(const a of attributes)a.needsUpdate=true
 }
 function steerAngle(){
  return -steer*profile.steeringLock/(1+(Math.abs(v)/profile.steerSpeed)**2)
@@ -142,6 +223,9 @@ tashkentGround.bake({T,renderer,scene,surface:terrain.surface,sun:sunward,small:
 const city=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),parts.length);city.name='Solid blocks'
 parts.forEach(([m,c],i)=>{city.setMatrixAt(i,m);city.setColorAt(i,c)})
 scene.add(city)
+// Everything up to here belongs to the city and stays as it is.
+const cityMeshes=[]
+scene.traverse(o=>{if(o.isMesh)cityMeshes.push(o)})
 const keys=new Set(),clock=new T.Clock()
 let x,z,v,yaw,heading,steer,spin,slip,drifting
 const engine=new Powertrain(profile)
@@ -174,17 +258,14 @@ const puffs=Array.from({length:80},()=>{
  return p
 })
 let audio,volume,whine
-let motor,tone,exhaust,engineGain,muted=false
+let muted=false
+const engineSound=createEngineSound(profile)
 function updateEngine(dt,t){
- const rpm=engine.rpm+Math.sin(t*13)*15
- const rev=rpm/engine.redline,load=engine.limit?0:engine.throttle
  readout.textContent=(engine.gear?(engine.manual?'M':'D')+engine.gear:'R')+'  ·  '+Math.round(engine.rpm/10)*10+' RPM'
  if(!audio)return
- motor.frequency.setTargetAtTime(rpm/120,t,.03)
- tone.frequency.setTargetAtTime((420+rev*2500+load*1050+engine.boost*650)*(inside?.62:1),t,.06)
- exhaust.gain.setTargetAtTime(.07+load*.17+rev*.12,t,.06)
- const level=(.046+rev*.08+load*.125)*(1-.55*engine.shift/profile.shiftTime)
- engineGain.gain.setTargetAtTime(muted?0:level,t,.045)
+ // Under cover of an underpass the sound comes back from the walls.
+ const hole=terrain.zone(x,z),covered=!!hole&&!hole.open&&vehicle.chassis.position.y<terrain.surface(x,z)-3
+ engineSound.update(engine,{inside,covered,muted})
 }
 function startSound(){
  if(audio){if(audio.state==='suspended')audio.resume();return}
@@ -209,20 +290,8 @@ function startSound(){
   if(q===24)whine=filter.frequency
   noise.connect(filter).connect(mix).connect(volume)
  }
- // Four V8 firing pulses per revolution at the eighth harmonic.
- motor=audio.createOscillator()
- const harmonics=new Float32Array(41)
- for(const [n,a] of [[1,.06],[2,.22],[3,.09],[4,.56],[6,.24],[8,1],[10,.16],[12,.38],[16,.54],[20,.21],[24,.28],[32,.15],[40,.09]])harmonics[Math.max(1,Math.round(n*profile.cylinders/8))]+=a
- motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics))
- motor.frequency.value=8
- tone=audio.createBiquadFilter()
- tone.type='lowpass'
- exhaust=audio.createGain()
- engineGain=audio.createGain()
- engineGain.gain.value=0
- noise.connect(exhaust).connect(tone)
- motor.connect(tone).connect(engineGain).connect(audio.destination)
- motor.start()
+ engineSound.start(audio,noise.buffer)
+ volume.connect(engineSound.room)
  noise.start()
 }
 function effects(dt){
@@ -305,6 +374,17 @@ function crashSound(k){
   source.stop(t+duration)
  }
 }
+// Leaves and twigs along the body.
+let rustled=0
+function rustle(k){
+ if(!audio||muted||audio.currentTime-rustled<.09)return
+ const t=rustled=audio.currentTime,source=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
+ source.buffer=crashNoise
+ filter.type='highpass';filter.frequency.value=2600+1500*Math.random()
+ gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(.3*k,t+.02);gain.gain.exponentialRampToValueAtTime(.0001,t+.2)
+ source.connect(filter).connect(gain).connect(audio.destination)
+ source.start(t,Math.random());source.stop(t+.22)
+}
 function collisionEffects(dt){
  cooldown=Math.max(0,cooldown-dt)
  shake*=Math.exp(-10*dt)
@@ -340,6 +420,8 @@ function collisionEffects(dt){
 }
 const vehicle=makeVehicle(profile,curbHeight,terrain)
 terrain.follow?.(vehicle.chassis)
+tashkentLoose.join({vehicle,size:profile.dimensions,onHit:h=>{if(!hit||hit.speed<h.speed)hit=h},noise:(k,soft)=>soft?rustle(k):crashSound(k)})
+vehicle.before=tashkentLoose.strike
 const physicsStep=1/120
 const currentRotation=new T.Quaternion(),bodyOffset=new T.Vector3(),renderCentre=new T.Vector3()
 let accumulator=0
@@ -362,6 +444,7 @@ function reset(startX=garage.x,startZ=garage.spawnZ,startYaw=0){
  x=startX;z=startZ;yaw=heading=startYaw;v=lateral=steer=spin=slip=0
  drifting=false
  vehicle.resetBody(startX,startZ,startYaw)
+ tashkentLoose.restore()
  reshape(null)
  hit=null
  shake=cooldown=sparks.length=0
@@ -371,7 +454,11 @@ function reset(startX=garage.x,startZ=garage.spawnZ,startYaw=0){
  marks.count=markIndex=0
  for(const p of puffs)p.visible=false
 }
+// A dent on every side while loading: the browser compiles this code now and not at the first crash.
+for(const [side,end] of [[0,-1],[1,0],[0,1],[-1,0]])
+ reshape({speed:32,localX:side*profile.dimensions[0]/2,localZ:end*profile.dimensions[2]/2,inX:-side,inZ:-end})
 reset()
+for(const m of panels)for(const a of Object.values(m.geometry.attributes))a.clearUpdateRanges()
 let parked=true,inside=false
 engine.rpm=0
 document.body.classList.add('parked')
@@ -404,9 +491,10 @@ ignition.onclick=()=>{
  if(engineRunning){
   muted=false
   startSound()
+  engineSound.ignite()
   if(audio)updateEngine(0,audio.currentTime)
- }else if(engineGain){
-  engineGain.gain.setTargetAtTime(0,audio.currentTime,.035)
+ }else{
+  engineSound.silence(.09)
  }
 }
 window.addEventListener('focus',()=>{
@@ -439,14 +527,20 @@ if(introActive){
  }
  skip.onclick=finishIntro
  window.addEventListener('keydown',skipKey,true)
- window.addEventListener('load',()=>{
+ // The window has loaded before this file starts, so wait for the pictures of the car themselves.
+ // A car may have none (the Cobalt): one entry of our own ends as soon as this file has run.
+ const loads=T.DefaultLoadingManager
+ loads.itemStart('game')
+ setTimeout(()=>loads.itemEnd('game'))
+ loads.onLoad=()=>{
+  if(introReady)return
   requestAnimationFrame(()=>{
    clock.getDelta()
    introReady=true
    arrival.classList.add('fly')
    skip.hidden=false
   })
- },{once:true})
+ }
 }
 function flyIn(elapsed,px,py,pz,distance,height,target,left){
  if(introReady)introTime+=elapsed
@@ -595,13 +689,13 @@ onblur=()=>{
  muted=true
  if(audio){
   volume.gain.setTargetAtTime(0,audio.currentTime,.02)
-  engineGain.gain.setTargetAtTime(0,audio.currentTime,.02)
+  engineSound.silence()
  }
 }
 const held=(a,b)=>Number(keys.has(a)||keys.has(b))
 function blocked(X,Z,r,list=buildings){
  return Math.max(Math.abs(X),Math.abs(Z))+r>=limit ||
- list.some(b=>!b.overhead&&Math.abs(X-b.x)<(b.w??22)/2+r && Math.abs(Z-b.z)<(b.d??22)/2+r)
+ list.some(b=>!b.overhead&&!b.broken&&Math.abs(X-b.x)<(b.w??22)/2+r && Math.abs(Z-b.z)<(b.d??22)/2+r)
 }
 const instruments=interior.screen.getContext('2d')
 let clusterState='',clusterTime=0,mirrorFrame=0,mirrorIndex=0
@@ -729,6 +823,7 @@ function frame(){
   camera.lookAt(px-7.3*Math.sin(facing)*blend**3,floorY+T.MathUtils.lerp(h,.65,blend),pz-7.3*Math.cos(facing)*blend**3)
   if(introActive)flyIn(elapsed,px,floorY,pz,distance,h+1,h,left)
   reflections.update(car.position)
+  tashkentLoose.update(dt,car)
   renderer.render(scene,camera)
   requestAnimationFrame(frame)
   return
@@ -750,6 +845,7 @@ function frame(){
  const sx=Math.sin(view),cz=Math.cos(view)
  const base=renderPose(accumulator/physicsStep)
  const {x:centreX,z:centreZ}=renderCentre
+ tashkentLoose.update(dt,car)
  light.position.copy(car.position).addScaledVector(sunward,6)
  light.target.position.copy(car.position)
  const atGarage=inGarage(x,z)
@@ -835,5 +931,20 @@ function warmUp(){
 }
 const reflections=createCarReflections({T,renderer,scene,car,small:touchDevice})
 cityShade.apply({T,scene})
+// After the graphics driver was reset the shade of the city and the released meshes are gone for good:
+// only loading the page again brings the picture back. Not twice within two minutes, so that a
+// computer short of memory does not end up in a loop.
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+ try{
+  if(Date.now()-Number(sessionStorage.getItem('neonReload')||0)<120000)return
+  sessionStorage.setItem('neonReload',Date.now())
+ }catch{return}
+ location.reload()
+})
 warmUp()
+// The list holds the car as well. Its body must keep its corners: the first dent needs them, and
+// without them drawing fails and the game stands still.
+tashkentRelease(T,cityMeshes.filter(o=>!panels.includes(o)))
+cityMeshes.length=0
+for(const {geometry:{attributes:{uv}}} of panels)if(uv)uv.array=new Float32Array(0)
 frame()

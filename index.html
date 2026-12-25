@@ -72,7 +72,7 @@ body.parked :is(header,footer,aside,#pad .steer,#pad .pedals,[data-code]),body.p
 #garage #carsButton{height:auto;padding:3px 7px 7px}
 #carsButton img{display:block;width:78px;height:39px;object-fit:contain}
 #palette{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%)}
-#picker{top:50%;padding:12px;border:1px solid #57fff555;border-radius:18px;background:#100e29ed;box-shadow:0 12px 44px #08041577}
+#picker{max-height:90vh;overflow-y:auto;top:50%;padding:12px;border:1px solid #57fff555;border-radius:18px;background:#100e29ed;box-shadow:0 12px 44px #08041577}
 .pickTitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:15px}
 #garage #cancelCar{font-size:22px;width:34px;height:34px;padding:0}
 #carList{display:grid;gap:7px}
@@ -83,7 +83,7 @@ body.parked :is(header,footer,aside,#pad .steer,#pad .pedals,[data-code]),body.p
 @media(max-height:460px){#choice{top:33%}#garage #paintButton{height:32px}}
 @media(max-width:560px){
  #picker{top:auto;bottom:max(10px,env(safe-area-inset-bottom));transform:none;right:12px;padding:9px}
- #carList{grid-template-columns:repeat(3,1fr);gap:4px}
+ #carList{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
  #carList button{flex-direction:column;justify-content:center;gap:3px;text-align:center;padding:2px;font-size:12px;height:106px}
  #carList img{width:24vw;max-width:115px}
  #carList small{font-size:10px}
@@ -109,17 +109,36 @@ body.arriving>:not(canvas):not(#arrival){visibility:hidden!important}
 #arrival.fly div{display:none}
 #arrival b{display:block;font:italic 900 clamp(26px,6vw,72px) Arial;letter-spacing:.02em;margin:10px 0 22px}
 #arrival small{color:#65f8ef;letter-spacing:.34em}
-#arrival progress{display:block;width:100%;height:4px;accent-color:#62ffec}
+#loadingScene{position:relative;width:min(440px,82vw);margin:auto;overflow:hidden;padding:14px 0 8px}
+#loadingScene::before{content:'';position:absolute;inset:8% 6% 0;background:radial-gradient(closest-side,#b5a5dd88,transparent)}
+#loadingScene img{position:relative;display:block;width:68%;aspect-ratio:2;object-fit:contain;margin:auto;animation:carRide .9s ease-in-out infinite alternate;will-change:transform}
+#loadingScene i{position:absolute;left:0;width:34%;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#65f8ef);animation:airRush 1.1s linear infinite;will-change:transform}
+#loadingScene i:nth-of-type(1){top:28%}
+#loadingScene i:nth-of-type(2){top:52%;animation-duration:.8s;animation-delay:-.5s}
+#loadingScene i:nth-of-type(3){top:90%;animation-duration:.65s;animation-delay:-.3s}
+#loadingText{margin:12px 0 14px;font:600 16px Arial}
+#loadingTrack{width:min(320px,70vw);height:4px;margin:auto;border-radius:4px;overflow:hidden;background:#ffffff24}
+#loadingTrack div{width:40%;height:100%;border-radius:4px;background:#62ffec;animation:loadSlide 1.4s ease-in-out infinite;will-change:transform}
+@keyframes carRide{from{transform:translateY(-2px)}to{transform:translateY(3px)}}
+@keyframes airRush{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+@keyframes loadSlide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){#loadingScene img{animation:none}#loadingScene i{display:none}}
+@media(max-height:460px){#arrival #loadingScene{width:min(270px,60vw);padding:4px 0}#arrival b{margin:5px 0 6px}}
 #arrival button{position:absolute;bottom:max(24px,env(safe-area-inset-bottom));right:max(24px,env(safe-area-inset-right));background:#100e29cc;color:white;border:1px solid #ffffff77;border-radius:24px;padding:14px 22px;cursor:pointer;font:bold 14px Arial}
 #arrival button:hover{border-color:#65f8ef}
 </style>
-<script src="maps.js?v=sky2"></script>
+<script src="maps.js?v=sky2"></script><script src="profiles.js?v=gentra1"></script><script src="loading.js?v=1"></script>
 <div id="arrival">
- <div role="status"><small>NEON RUSH</small><b>TOSHKENT CITY</b><progress aria-label="Xarita yuklanmoqda"></progress></div>
+ <div role="status"><small>NEON RUSH</small><b>TOSHKENT CITY</b>
+  <div id="loadingScene"><i></i><i></i><i></i><img alt=""></div>
+  <div id="loadingText"><span id="loadingCar"></span> yuklanmoqda…</div>
+  <div id="loadingTrack"><div></div></div>
+ </div>
  <button type="button" hidden>Skip Intro &#187;</button>
 </div>
 <script>
 document.body.classList.add('arriving')
+const loadingShown=showLoading(selectPhysics())
 </script>
 <button id="ignition" aria-pressed="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg><span>START ENGINE</span></button>
 <div id="garage">
@@ -149,14 +168,71 @@ document.body.classList.add('arriving')
 <a id="credit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <b>G</b> Sifat　 <b>R</b> Tiklash</footer>
 <aside><small id="transmission"></small><b id="drift" hidden>DRIFT</b><br><strong id="speed">000</strong> KM/H<div id="bar"></div></aside>
-<script src="three.min.js"></script><script src="cannon.js"></script><script src="profiles.js?v=picker1"></script><script src="powertrain.js?v=cars1"></script><script src="tashkent-terrain.js?v=lake1"></script><script src="city-shade.js?v=1"></script><script src="tashkent-ground.js?v=joined1"></script><script src="tashkent-asphalt.js?v=2"></script><script src="tashkent-kit.js?v=shade1"></script><script src="tashkent-nest.js?v=kit1"></script><script src="tashkent-hilton.js?v=kit1"></script><script src="tashkent-towers.js?v=towers1"></script><script src="tashkent-banks.js?v=banks2"></script><script src="tashkent-planetarium.js?v=1"></script><script src="tashkent-mall.js?v=mall1"></script><script src="tashkent-blocks.js?v=blocks10"></script><script src="tashkent-streets.js?v=streets7"></script><script src="tashkent-saroy.js?v=saroy3"></script><script src="tashkent-opera.js?v=opera3"></script><script src="tashkent-tvtower.js?v=1"></script><script src="tashkent-plaza.js?v=1"></script><script src="tashkent-olympic.js?v=1"></script><script src="tashkent-youth-theatre.js?v=1"></script><script src="tashkent-navoi.data.js?v=1"></script><script src="tashkent-navoi.js?v=3"></script><script src="tashkent-conservatory.js?v=1"></script><script src="traffic-cars.data.js?v=2"></script><script src="tashkent-traffic.js?v=5"></script><script src="tashkent-around.data.js?v=1"></script><script src="tashkent-around.js?v=2"></script><script src="tashkent.js?v=joined1"></script><script src="vehicle.js?v=motion1"></script><script src="performance.js?v=9"></script><script>
-{
- const id=new URL(location.href).searchParams.get('car')
- const packs=['g63','malibu'].includes(id)?[id]:['chimera']
- if(selectMap().data)document.write('<script src="'+selectMap().data+'?v=relief1"><\/script>')
- if(selectMap().data)document.write('<script src="tashkent-park.js?v=yards1"><\/script>')
- // View from above for testing the map. Never loaded on the published site.
- if(location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname))document.write('<script src="local-view.js"><\/script>')
- for(const name of packs)document.write('<script src="'+name+'.data.js?v=dash1"><\/script>')
-}
-</script><script src="interior.js?v=dash1"></script><script src="road-car.js?v=dash1"></script><script src="paint.js?v=zone1"></script><script src="garage.js?v=hills1"></script><script src="lake.js?v=main1"></script><script src="congress.js"></script><script src="car-reflections.js?v=1"></script><script src="game.js?v=joined1"></script></html>
+<script>
+// Nothing heavy starts before the loading screen is visible: reading the car and building the city
+// keep the page too busy to draw it. The files run in the order of this list.
+Promise.all([loadingShown,firstPaint()]).then(nextPaint).then(()=>{
+ const id=new URL(location.href).searchParams.get('car'),map=selectMap()
+ const files=[
+  'three.min.js',
+  'cannon.js',
+  'engine-sound.js?v=1',
+  'powertrain.js?v=gentra1',
+  'tashkent-terrain.js?v=rough1',
+  'city-shade.js?v=1',
+  'tashkent-kerb.js?v=memory1',
+  'tashkent-ground.js?v=memory1',
+  'tashkent-roughness.js?v=1',
+  'tashkent-asphalt.js?v=rough1',
+  'tashkent-loose.js?v=1',
+  'tashkent-kit.js?v=loose1',
+  'tashkent-nest.js?v=kit1',
+  'tashkent-hilton.js?v=kit1',
+  'tashkent-towers.js?v=towers1',
+  'tashkent-banks.js?v=banks2',
+  'tashkent-planetarium.js?v=1',
+  'tashkent-mall.js?v=mall1',
+  'tashkent-blocks.js?v=blocks10',
+  'tashkent-streets.js?v=loose1',
+  'tashkent-saroy.js?v=saroy3',
+  'tashkent-utower.js?v=1',
+  'tashkent-opera.js?v=opera3',
+  'tashkent-tvtower.js?v=1',
+  'tashkent-plaza.js?v=1',
+  'tashkent-olympic.js?v=1',
+  'tashkent-youth-theatre.js?v=1',
+  'tashkent-navoi.data.js?v=1',
+  'tashkent-navoi.js?v=3',
+  'tashkent-conservatory.js?v=1',
+  'traffic-cars.data.js?v=cars5',
+  'tashkent-parked.js?v=1',
+  'tashkent-bus.js?v=1',
+  'tashkent-traffic.js?v=loose1',
+  'tashkent-around.data.js?v=2',
+  'tashkent-stadium.js?v=3',
+  'tashkent-landmarks.js?v=1',
+  'tashkent-around.js?v=landmarks1',
+  'tashkent.js?v=loose1',
+  'vehicle.js?v=loose1',
+  'performance.js?v=9',
+  ...(map.data?[map.data+'?v=relief1','tashkent-park.js?v=loose1']:[]),
+  // View from above for testing the map. Never loaded on the published site.
+  ...(location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)?['local-view.js']:[]),
+  (['g63','malibu','cobalt','gentra'].includes(id)?id:'chimera')+'.data.js?v=gentra5',
+  'interior.js?v=gentra3',
+  'road-car.js?v=gentra5',
+  'paint.js?v=loading1',
+  'garage.js?v=hills1',
+  'lake.js?v=main1',
+  'congress.js',
+  'car-reflections.js?v=1',
+  'game.js?v=loading2'
+ ]
+ for(const src of files){
+  const script=document.createElement('script')
+  script.src=src
+  script.async=false
+  document.body.append(script)
+ }
+})
+</script></html>

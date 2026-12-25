@@ -3,7 +3,11 @@
 // the same relief and is drawn in order, so layers never flicker.
 function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  const {roads,paths,crossings,water,parks,buildings:plots,bounds}=tashkentData
- const {surface,under,zone}=terrain,levelOf=road=>road.deep?(x,z)=>under(x,z,road.deep):surface
+ const {surface,under,zone,kerb}=terrain
+ // The ground around a road, and the road itself: streets lie lower by the height of a kerb.
+ const around=road=>road.deep?(x,z)=>under(x,z,road.deep):surface
+ const levelOf=road=>road.kind==='service'?surface:(x,z)=>around(road)(x,z)-kerb
+ tashkentGround.streets.value=tashkentKerb.mask(T,{roads,zone,reach:660,small:typeof touchDevice!=='undefined'&&touchDevice})
 
  function texture(size,paint){
   const c=document.createElement('canvas')
@@ -86,7 +90,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
     const normal=new Float32Array(position.length)
     for(let i=1;i<normal.length;i+=3)normal[i]=1
     // Heavy layers are cut into cells; light ones stay in one piece.
-    const look=map===asphalt?m=>tashkentAsphalt.look(T,tashkentGround.look(m,'hard'),typeof touchDevice!=='undefined'&&touchDevice):m=>tashkentGround.look(m,map===grass?solid?'soil':'lawn':'hard')
+    const look=map===asphalt?m=>tashkentAsphalt.look(T,tashkentGround.look(m,'hard',cells?.level),typeof touchDevice!=='undefined'&&touchDevice):m=>tashkentGround.look(m,map===grass?solid?'soil':'lawn':'hard',cells?.level)
     tashkentCells(T,scene,{position:[position,3],normal:[normal,3],uv:[uv,2],...lane&&{lane:[lane,4]}},look(new T.MeshLambertMaterial({map,color,depthWrite:solid,polygonOffset:solid,polygonOffsetFactor:2,polygonOffsetUnits:8})),
      {cell:position.length>270000?440:1320,...cells,order:order++,receiveShadow:true})
    }
@@ -114,9 +118,12 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    }
  }
  roads.forEach((road,id)=>{
+  // Metres along the road, counted like in ribbon.
+  let from=Math.abs(road.p[0][0]*7+road.p[0][1]*3)%97
   for(let i=1;i<road.p.length;i++){
-   const a=road.p[i-1],b=road.p[i]
-   index({a,b,id,road,first:i===1,last:i===road.p.length-1,angle:Math.atan2(b[1]-a[1],b[0]-a[0])},a,b,12)
+   const a=road.p[i-1],b=road.p[i],long=Math.hypot(b[0]-a[0],b[1]-a[1])
+   from+=long
+   index({a,b,id,road,long,from:from-long,first:i===1,last:i===road.p.length-1,angle:Math.atan2(b[1]-a[1],b[0]-a[0])},a,b,12)
   }
  })
  // Streets and the underpass below them do not see each other.
@@ -144,6 +151,23 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  for(const line of zebras)for(let i=1;i<line.length;i++)index({a:line[i-1],b:line[i],zebra:true},line[i-1],line[i],5)
  const covered=(x,z,id,pad)=>near(x,z,(s,d,t,r)=>!s.zebra&&s.id!==id&&d<r+pad,roads[id])
  const onZebra=(x,z,road)=>near(x,z,(s,d)=>s.zebra&&d<3,road)
+ // Distance to the nearest edge of a street, and whether a crossing, driveway or road end opens it.
+ // An end that meets another street is no road end.
+ const loose=roads.map((road,id)=>[road.p[0],road.p.at(-1)].map(p=>!near(p[0],p[1],(s,d,t,r)=>!s.zebra&&s.id!==id&&s.road.kind!=='service'&&d<r+.5,road)))
+ function border(x,z,road){
+  let e=Infinity,end=false,open=false
+  near(x,z,(s,d,t,r)=>{
+   if(s.zebra){if(d<3)open=true}
+   else if(s.road.kind==='service'){if(d<r+.1)open=true}
+   else if(d-r<e){e=d-r;end=s.first&&t<0&&loose[s.id][0]||s.last&&t>1&&loose[s.id][1]}
+   return false
+  },road)
+  return {e,open:open||end}
+ }
+ terrain.raise=(x,z,y=Infinity,radius=0)=>{
+  const q=zone(x,z),{e,open}=border(x,z,q&&(q.open||y<surface(x,z)-3)?{deep:q.bit}:null)
+  return tashkentKerb.height(e,open,kerb,radius)
+ }
  // Walk along a street and report position, direction and width.
  function walk(line,step,visit){
   let travelled=0,next=step/2
@@ -171,10 +195,20 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
   return false
  }
  soil.on((x,z)=>surface(x,z)-.05)
- for(let i=1;i<lines.length;i++)for(let j=1;j<lines.length;j++){
-  const [a,b,c,d]=[lines[i-1],lines[i],lines[j-1],lines[j]]
-  if(!ramp((a+b)/2,(c+d)/2))soil.quad([a,c],[b,c],[b,d],[a,d])
+ // The same ground once more below the streets.
+ const bed=layer(null,1,0x4a4a4b,true,{level:'road'})
+ bed.on((x,z)=>surface(x,z)-kerb-.05)
+ // The bowl of the stadium lies below the ground, which is left out there and closed around it.
+ const [left,right,top,bottom]=tashkentStadium.box,across=[...lines,left,right].sort((a,b)=>a-b),along=[...lines,top,bottom].sort((a,b)=>a-b)
+ for(let i=1;i<across.length;i++)for(let j=1;j<along.length;j++){
+  const [a,b,c,d]=[across[i-1],across[i],along[j-1],along[j]]
+  if(a>=left&&b<=right&&c>=top&&d<=bottom)continue
+  if(!ramp((a+b)/2,(c+d)/2)){
+   soil.quad([a,c],[b,c],[b,d],[a,d])
+   if(b-a<50&&d-c<50&&near((a+b)/2,(c+d)/2,(s,e,t,r)=>!s.zebra&&s.road.kind!=='service'&&e<r+8))bed.quad([a,c],[b,c],[b,d],[a,d])
+  }
  }
+ tashkentStadium.ground(soil)
  // A strip along an underpass between two offsets from its centre line.
  function strip(target,c,from,to,a,b){
   for(let s=from;s<to;s+=4){
@@ -183,17 +217,22 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    target.quad(at(p,a(p)),at(p,b(p)),at(q,b(q)),at(q,a(q)))
   }
  }
- for(const c of terrain.corridors){
-  for(const side of [-1,1])strip(soil,c,-15,c.portal+15,p=>side*p.half,p=>side*(p.half+16))
-  strip(soil,c,-15,0,p=>-p.half,p=>p.half)
-  strip(soil,c,c.portal,c.portal+15,p=>-p.half,p=>p.half)
+ for(const c of terrain.corridors)for(const soilOrBed of [soil,bed]){
+  for(const side of [-1,1])strip(soilOrBed,c,-15,c.portal+15,p=>side*p.half,p=>side*(p.half+16))
+  strip(soilOrBed,c,-15,0,p=>-p.half,p=>p.half)
+  strip(soilOrBed,c,c.portal,c.portal+15,p=>-p.half,p=>p.half)
  }
- soil.done()
+ soil.done();bed.done()
  // Underpass floor, walls, ceiling, lamps and the closed far end.
- const slab=layer(asphalt,6,0x77777a,true)
- slab.on((x,z)=>under(x,z)-.05)
+ const slab=layer(asphalt,6,0x77777a,true,{level:'road'})
+ slab.on((x,z)=>under(x,z)-kerb-.05)
  for(const c of terrain.corridors)strip(slab,c,0,c.length,p=>-p.half,p=>p.half)
  slab.done()
+ // Raised concrete beside and between the streets down there.
+ const ledge=layer(paving,2.4,0x9a968d,true,{level:'deep'})
+ ledge.on(under)
+ for(const c of terrain.corridors)strip(ledge,c,0,c.length,p=>-p.half,p=>p.half)
+ ledge.done()
  {
   const faces=[],glow=[]
   const face=(list,a,b,c,d)=>list.push(...a,...b,...c,...a,...c,...d)
@@ -201,7 +240,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    const at=(s,o,lift,low)=>{const p=c.point(s),x=p.x-p.dz*o,z=p.z+p.dx*o;return [x,surface(x,z)-(low?terrain.depth({c,s}):0)+lift,z]}
    for(let s=0;s<c.length;s+=4){
     const e=Math.min(c.length,s+4),h=c.point(s).half,k=c.point(e).half
-    for(const side of [-1,1])face(faces,at(s,side*h,-.1,true),at(e,side*k,-.1,true),at(e,side*k,0),at(s,side*h,0))
+    for(const side of [-1,1])face(faces,at(s,side*h,-kerb-.1,true),at(e,side*k,-kerb-.1,true),at(e,side*k,0),at(s,side*h,0))
     if(e<=c.portal)continue
     const from=Math.max(s,c.portal)
     for(let i=0;i<4;i++)face(faces,at(from,-h+h*i/2,-terrain.roof),at(e,-k+k*i/2,-terrain.roof),at(e,-k+k*(i+1)/2,-terrain.roof),at(from,-h+h*(i+1)/2,-terrain.roof))
@@ -248,13 +287,15 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  // Outline 203 is only the canopy of the planetarium.
  plots.forEach(({p},i)=>{if(i!==203)footprint.polygon(p)})
  footprint.done()
- const tar=layer(asphalt,6,0x87888c,false,{cell:440})
- roads.forEach((r,id)=>{tar.on(levelOf(r),r.deep?null:openCut);tar.ribbon(r.p,0,(x,z)=>!covered(x,z,id,.3))})
- tar.done()
+ for(const low of [false,true]){
+  const tar=layer(asphalt,6,0x87888c,false,{cell:440,level:low?'road':'high'})
+  roads.forEach((r,id)=>{if((r.kind!=='service')!==low)return;tar.on(levelOf(r),r.deep?null:openCut);tar.ribbon(r.p,0,(x,z)=>!covered(x,z,id,.3))})
+  tar.done()
+ }
  paintStreetsAround?.()
 
  // Lines are thinner than a pixel beyond the distance where they are left out.
- const paint=layer(null,1,0xf4f2ea,false,{cell:165,far:300})
+ const paint=layer(null,1,0xf4f2ea,false,{cell:165,far:300,level:'road'})
  const stripe=(x,z,dx,dz,long,wide)=>{
   const a=dx*long/2,b=dz*long/2,c=-dz*wide/2,d=dx*wide/2
   paint.quad([x-a+c,z-b+d],[x+a+c,z+b+d],[x+a-c,z+b-d],[x-a-c,z-b-d])
@@ -283,40 +324,19 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    }
   })
  })
- paint.on(surface,openCut)
+ paint.on((x,z)=>surface(x,z)-kerb,openCut)
  for(const line of zebras)walk(line.map(p=>[...p,0]),1,(x,z,dx,dz)=>{
   if(near(x,z,(s,d,t,r)=>!s.zebra&&s.road.kind!=='service'&&d<r-.4))stripe(x,z,-dz,dx,4,.5)
  })
  paint.done()
 
- // Raised kerbs, open at junctions and driveways.
- const kerb=[]
- roads.forEach((road,id)=>{
-  if(road.kind==='service')return
-  const last=[null,null],ground=levelOf(road)
-  walk(road.p,3,(x,z,dx,dz,w)=>{
-   ;[-1,1].forEach((s,k)=>{
-    const at=r=>[x-dz*s*r,z+dx*s*r],inner=at(w/2),outer=at(w/2+.24)
-    if(covered(...outer,id,.05)||onZebra(...outer,road)){last[k]=null;return}
-    const p=last[k]
-    if(p&&Math.hypot(p.inner[0]-inner[0],p.inner[1]-inner[1])<6){
-     const h=.11,quad=(a,b,c,d)=>kerb.push(...a,...b,...c,...a,...c,...d)
-     const v=(q,y)=>[q[0],ground(q[0],q[1])+(y||-.08),q[1]]
-     quad(v(p.inner,0),v(inner,0),v(inner,h),v(p.inner,h))
-     quad(v(p.inner,h),v(inner,h),v(outer,h),v(p.outer,h))
-     quad(v(p.outer,h),v(outer,h),v(outer,0),v(p.outer,0))
-    }
-    last[k]={inner,outer}
-   })
-  })
- })
- const kerbs=new T.BufferGeometry()
- kerbs.setAttribute('position',new T.Float32BufferAttribute(kerb,3))
- kerbs.computeVertexNormals()
- // Outward faces on either side of the street, so light them from both sides.
- tashkentCells(T,scene,{position:[kerb,3],normal:[kerbs.attributes.normal.array,3]},tashkentGround.look(new T.MeshLambertMaterial({color:0xc4c0b8,side:T.DoubleSide}),'hard'),{cell:165,far:240})
+ tashkentKerb.build({T,scene,roads,border,level:around,kerb,limit:660})
 
- // Street lamps give a sense of speed and are solid.
+ tashkentRoughness.build({T,scene,roads,level:levelOf,small:typeof touchDevice!=='undefined'&&touchDevice,
+  free:(x,z,road,id,pad)=>Math.max(Math.abs(x),Math.abs(z))<650&&!zone(x,z)&&!covered(x,z,id,pad)&&!near(x,z,(s,d)=>s.zebra&&d<4)})
+
+ tashkentLoose.begin({T,scene,surface})
+ // Street lamps give a sense of speed and are solid, up to a point.
  const lamps=[]
  roads.forEach((road,id)=>{
   if(road.kind==='service')return
@@ -327,16 +347,18 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    if(q&&(q.open||road.deep&q.bit))return
    if(lamps.some(l=>Math.hypot(l.X-X,l.Z-Z)<14))return
    const y=surface(X,Z)
-   lamps.push({X,Z,y,angle:Math.atan2(dx,dz)})
-   buildings.push({x:X,z:Z,y:y+4.5,w:.3,h:9,d:.3})
+   const box={x:X,z:Z,y:y+4.5,w:.3,h:9,d:.3}
+   lamps.push({X,Z,y,angle:Math.atan2(dx,dz),loose:tashkentLoose.item('lamp',{x:X,y,z:Z,h:9,r:.12},box)})
+   buildings.push(box)
   })
  })
  const metal=new T.MeshLambertMaterial({color:0x5d646b}),bulb=new T.MeshLambertMaterial({color:0xf5efdc})
  const pose=new T.Object3D()
  // Size and offset; the arm reaches over the road, which is local +X here.
  for(const [size,offset,material] of [[[.17,9,.17],[0,4.5,0],metal],[[2.6,.11,.11],[1.2,8.9,0],metal],[[.9,.12,.3],[2.4,8.84,0],bulb]]){
-  const mesh=new T.InstancedMesh(new T.BoxGeometry(...size).translate(...offset),material,lamps.length)
-  lamps.forEach(({X,Z,y,angle},i)=>{
+  const mesh=tashkentLoose.keep(new T.InstancedMesh(new T.BoxGeometry(...size).translate(...offset),material,lamps.length))
+  lamps.forEach(({X,Z,y,angle,loose},i)=>{
+   loose.parts.push([mesh,i]);loose.arm=angle
    pose.position.set(X,y,Z);pose.rotation.y=angle;pose.updateMatrix()
    mesh.setMatrixAt(i,pose.matrix)
   })
@@ -345,8 +367,8 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
 
  // Detailed buildings, sharing one facade texture.
  const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
- for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
- tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,small:typeof touchDevice!=='undefined'&&touchDevice})
+ for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentUTower,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
+ tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
  const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
  kit.finish()
  buildTashkentTraffic({T,scene,terrain,buildings})
@@ -377,17 +399,24 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  hud.append(mini,arrow)
  document.body.append(hud)
  // Tyres climb the same kerbs that are drawn: none at crossings, driveways and road ends.
- function curbHeight(x,z,y=Infinity){
+ function curbHeight(x,z,y=Infinity,radius=0){
   const deck=park.deckHeight(x,z)
-  if(deck)return deck
-  const q=zone(x,z),below=q&&(q.open||y<surface(x,z)-3)?{deep:q.bit}:null
-  let edge=Infinity,open=false,edgeOpen=false
+  return deck?deck+kerb:terrain.raise(x,z,y,radius)
+ }
+ // Unevenness under a wheel. Where roads overlap, the one painted last is on top.
+ terrain.rough=(x,z,y=Infinity)=>{
+  if(park.deckHeight(x,z))return 0
+  const q=zone(x,z),place={kind:'',across:0,along:0}
+  let top=-1
   near(x,z,(s,d,t,r)=>{
-   if(s.zebra){if(d<3)open=true}
-   else if(d-r<edge){edge=d-r;edgeOpen=s.road.kind==='service'||s.first&&t<0||s.last&&t>1}
+   if(s.zebra||d>=r)return false
+   const rank=s.id+(s.road.kind==='service'?0:roads.length)
+   if(rank<top)return false
+   top=rank;place.kind=s.road.kind;place.along=s.from+t*s.long
+   place.across=((x-s.a[0])*(s.b[1]-s.a[1])-(z-s.a[1])*(s.b[0]-s.a[0]))/s.long
    return false
-  },below)
-  return open||edgeOpen?0:.11*Math.max(0,Math.min(1,(.28-Math.abs(edge-.12))/.16))
+  },q&&(q.open||y<surface(x,z)-3)?{deep:q.bit}:null)
+  return tashkentRoughness.height(x,z,top<0?null:place)
  }
  return {curbHeight,updateCityMap(x,z,yaw,parked){
   // The garage buttons use the same corner of the screen.

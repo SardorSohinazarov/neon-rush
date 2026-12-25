@@ -1,6 +1,6 @@
 // The real city around the Toshkent City map, seen but never driven through: plain bodies on surveyed
 // outlines, the streets going on, water, greens, trees. It all sinks into haze away from the map.
-// Outlines © OpenStreetMap contributors (ODbL); see build-around.cjs for the heights. Wall and roof
+// Outlines © OpenStreetMap contributors and Microsoft building footprints (both ODbL); see build-around.cjs for the heights. Wall and roof
 // colours, windows and single trees are guesses.
 const tashkentAroundShape=q=>Array.from({length:q.length/2},(_,i)=>[q[2*i]/2,q[2*i+1]/2])
 
@@ -19,6 +19,7 @@ function paintTashkentAround({layer,asphalt,grass}){
   else{const p=shape(q);for(let i=1;i<p.length;i++)if([p[i-1],p[i]].every(a=>Math.max(Math.abs(a[0]),Math.abs(a[1]))>662))lake.ribbon([p[i-1],p[i]].map(a=>[...a,9]))}
  }
  lake.done()
+ tashkentStadium.paint(layer,asphalt)
  // The streets go over the rounded ends of those inside the map, so this part is painted later.
  return ()=>{
   const tar=layer(asphalt,6,0x87888c)
@@ -27,7 +28,7 @@ function paintTashkentAround({layer,asphalt,grass}){
  }
 }
 
-function buildTashkentAround({T,scene,surface,buildings,small=false}){
+function buildTashkentAround({T,scene,surface,buildings,renderer,small=false}){
  if(typeof tashkentAround==='undefined')return
  const {hypot,min,max,abs,round,floor,atan2,PI}=Math,shape=tashkentAroundShape,EDGE=660
  let seed=4817
@@ -52,7 +53,7 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  const map=new T.CanvasTexture(c)
  map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const WALLS=[[0xb9ab96,0xa99a86,0xc2b7a6,0xb3a08b,0x9f978c],[0xbdb5a8,0xaaa59c,0xb8a992,0xc4bdb0,0xa79a8c],[0xb7b3ab,0xa8a9a8,0xc0b49f,0x9da3a8]]
- const ROOFS=[[0x7c6458,0x6f706f,0x8b8a86,0x7a5146,0x62686c],[0x77787a,0x84827d,0x6d6e70],[0x808284,0x8c8983,0x727578]]
+ const ROOFS=[[0xb3aa9c,0x9d9a93,0xc2bdb2,0x8a6256,0x98a2a8,0xaaa294],[0xc4c0b6,0xb0aca3,0xa19d95,0xcfccc4],[0xcdcac3,0xb4b8ba,0x8d9aa5,0xc2b9aa,0x8d6d60,0xa8a59e]]
  const data={position:[],normal:[],uv:[],color:[]},tone=new T.Color()
  const put=(points,n,uv,k=1)=>points.forEach((p,i)=>{data.position.push(...p);data.normal.push(...n);data.uv.push(...(uv?uv[i]:[0,0]));data.color.push(tone.r*k,tone.g*k,tone.b*k)})
  // Buildings inside the map that are modelled in detail elsewhere are known by their walls.
@@ -63,10 +64,11 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
   if(inside(park,x,z)||apart.some(([a,b,r])=>hypot(a-x,b-z)<r))return true
   return walls.some(b=>inside(p,b.x,b.z)||hypot(b.x-x,b.z-z)<min(b.w??22,b.d??22)/2||p.some((q,i)=>{const r=p[(i+1)%p.length];return hypot((q[0]+r[0])/2-b.x,(q[1]+r[1])/2-b.z)<2.5}))
  }
- const built=[],added=[]
+ const built=[],added=[],others=[]
  for(const [tall,kind,touches,q] of tashkentAround.buildings){
   let p=shape(q)
-  if(modelled(p))continue
+  if(tashkentStadium.stands(p)||tashkentLandmarks.stands(p))continue
+  if(modelled(p)){others.push(p);continue}
   const area=p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1]},0)/2
   if(area<0)p.reverse()
   const h=tall/10,levels=p.map(a=>surface(...a)),low=min(...levels)-.4,top=(min(...levels)+max(...levels))/2+h
@@ -101,6 +103,8 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  }
  const material=tashkentGround.haze(new T.MeshLambertMaterial({map,vertexColors:true}))
  material.userData.shades=true
+ tashkentStadium.build({T,scene,surface})
+ tashkentLandmarks.build({T,scene,surface,renderer})
  const root=new T.Group()
  root.name='City around'
  tashkentCells(T,root,{position:[data.position,3],normal:[data.normal,3],uv:[data.uv,2],color:[data.color,3]},material,{cell:440})
@@ -111,8 +115,9 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  d.setTransform(scale,0,0,scale,n/2,n/2);d.lineJoin=d.lineCap='round';d.strokeStyle=d.fillStyle='#fff'
  const trace=(p,close)=>{d.beginPath();for(const q of p)d.lineTo(q[0],q[1]);if(close)d.closePath()}
  d.lineWidth=7
- for(const p of built){trace(p,true);d.fill();d.stroke()}
+ for(const p of [...built,...others,...tashkentStadium.taken,...tashkentLandmarks.taken]){trace(p,true);d.fill();d.stroke()}
  for(const [w,,q] of tashkentAround.roads){d.lineWidth=w+4;trace(shape(q));d.stroke()}
+ for(const [w,p] of tashkentStadium.lanes){d.lineWidth=w+4;trace(p);d.stroke()}
  for(const [line,q] of tashkentAround.water){d.lineWidth=line?14:4;trace(shape(q),!line);if(!line)d.fill();d.stroke()}
  const taken=d.getImageData(0,0,n,n).data,spots=[]
  const plant=(x,z,h)=>{
@@ -138,18 +143,18 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
   const p=shape(q),span=k=>[min(...p.map(a=>a[k])),max(...p.map(a=>a[k]))],[x0,x1]=span(0),[z0,z1]=span(1)
   for(let x=x0;x<x1;x+=9)for(let z=z0;z<z1;z+=9){const X=x+random()*8,Z=z+random()*8;if(random()<.5*thin&&inside(p,X,Z))plant(X,Z,5+random()*6)}
  }
- for(const p of built)if(random()<.55*thin){const a=p[random()*p.length|0],t=random()*2*PI,r=5+random()*5;plant(a[0]+r*Math.cos(t),a[1]+r*Math.sin(t),4+random()*4.5)}
+ for(const p of built)if(random()<.8*thin){const a=p[random()*p.length|0],t=random()*2*PI,r=5+random()*5;plant(a[0]+r*Math.cos(t),a[1]+r*Math.sin(t),4+random()*4.5)}
  // Open ground: loose groups. The city is full of trees that no map shows.
- for(let x=-R;x<R;x+=15)for(let z=-R;z<R;z+=15){
-  const X=x+random()*14,Z=z+random()*14,group=.5+.5*Math.sin(X*.041+1.7*Math.sin(Z*.029))*Math.sin(Z*.047+1.3*Math.sin(X*.025))
-  if(random()<(.12+.5*group)*thin)plant(X,Z,5+random()*6)
+ for(let x=-R;x<R;x+=12)for(let z=-R;z<R;z+=12){
+  const X=x+random()*11,Z=z+random()*11,group=.5+.5*Math.sin(X*.041+1.7*Math.sin(Z*.029))*Math.sin(Z*.047+1.3*Math.sin(X*.025))
+  if(random()<(.2+.6*group)*thin)plant(X,Z,5+random()*6)
  }
  // Two rough masses of leaves on a stem, 1 m high.
  const parts=[[new T.IcosahedronGeometry(.3,0).scale(1,.95,1).translate(.04,.66,0),1],[new T.IcosahedronGeometry(.22,0).translate(-.13,.55,.12),.8],[new T.CylinderGeometry(.018,.026,.45,3,1,true).toNonIndexed().translate(0,.22,0),0]]
  const tree=new T.BufferGeometry(),t={position:[],normal:[],color:[]}
  for(const [part,k] of parts){const q=part.attributes;for(let i=0;i<q.position.count;i++){const y=q.position.getY(i),s=k*(.62+.6*(y-.35));t.position.push(q.position.getX(i),y,q.position.getZ(i));t.normal.push(q.normal.getX(i),q.normal.getY(i),q.normal.getZ(i));t.color.push(...(k?[s,s,s]:[.55,.35,.5]))}}
  for(const k in t)tree.setAttribute(k,new T.Float32BufferAttribute(t[k],3))
- const leaves=tashkentGround.haze(new T.MeshLambertMaterial({vertexColors:true})),greens=[0x557f33,0x4a7430,0x64893a,0x6f9440,0x3f6a37]
+ const leaves=tashkentGround.haze(new T.MeshLambertMaterial({vertexColors:true})),greens=[0x46672c,0x3c5b28,0x546f35,0x647536,0x35562f]
  leaves.userData.shades=true
  // One group for each side of the map, so those behind the camera are skipped.
  const sectors=new Map(),pose=new T.Object3D()

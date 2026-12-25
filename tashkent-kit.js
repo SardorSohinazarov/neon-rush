@@ -1,8 +1,9 @@
 // A large triangle list cut into square cells, so that what lies behind the camera is not drawn.
 // data: name -> [array, item size], unindexed. Cells further than `far` metres are left out.
-function tashkentCells(T,parent,data,material,{cell=440,far=0,order=0,receiveShadow=false}={}){
+// Every `piece` corners in a row stay together, and placed(number, mesh, first corner) tells where they went.
+function tashkentCells(T,parent,data,material,{cell=440,far=0,order=0,receiveShadow=false,piece=3,placed}={}){
  const p=data.position[0],cells=new Map()
- for(let i=0;i<p.length;i+=9){
+ for(let i=0;i<p.length;i+=3*piece){
   // Everything outside the map belongs to its outermost cells.
   const k=[0,2].map(a=>{const v=Math.max(-659,Math.min(659,(p[i+a]+p[i+a+3]+p[i+a+6])/3));return Math.floor((v+660)/cell)}).join()
   if(!cells.has(k))cells.set(k,[])
@@ -11,15 +12,30 @@ function tashkentCells(T,parent,data,material,{cell=440,far=0,order=0,receiveSha
  for(const faces of cells.values()){
   const geometry=new T.BufferGeometry()
   for(const [name,[list,size]] of Object.entries(data)){
-   const out=new Float32Array(faces.length*3*size)
-   faces.forEach((v,n)=>{for(let j=0;j<3*size;j++)out[n*3*size+j]=list[v*size+j]})
+   const out=new Float32Array(faces.length*piece*size)
+   faces.forEach((v,n)=>{for(let j=0;j<piece*size;j++)out[n*piece*size+j]=list[v*size+j]})
    geometry.setAttribute(name,new T.BufferAttribute(out,size))
   }
   const mesh=new T.Mesh(geometry,material)
   mesh.renderOrder=order;mesh.receiveShadow=receiveShadow
+  if(placed)faces.forEach((v,n)=>placed(v/piece,mesh,n*piece))
   if(far)parent.add(tashkentLevels(T,[[mesh,0],[new T.Object3D(),far]]))
   else parent.add(mesh)
  }
+}
+// Gives back the memory of large meshes that never change, once the graphics card has its own copy.
+// The bounds are worked out first: later nothing can read the points any more.
+function tashkentRelease(T,meshes){
+ const seen=new Set()
+ for(const o of meshes){
+  const g=o.geometry
+  if(!g)continue
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  if(o.isInstancedMesh&&o.frustumCulled&&!o.boundingSphere)o.computeBoundingSphere()
+  for(const a of [...Object.values(g.attributes),g.index,o.instanceMatrix,o.instanceColor])
+   if(a?.isBufferAttribute&&!a.isInterleavedBufferAttribute&&a.usage===T.StaticDrawUsage&&a.array.byteLength>32768)seen.add(a)
+ }
+ for(const a of seen)a.array=new a.array.constructor(0)
 }
 // Picks one of several versions by distance from the edge of the first one.
 function tashkentLevels(T,versions){
@@ -218,10 +234,17 @@ function createBuildingKit({T,scene,renderer,small=false}){
    m.rotation.y=typeof side==='number'?side:{s:0,e:Math.PI/2,n:Math.PI,w:-Math.PI/2}[side]
    root.add(m)
   }
+  // Notes what draw() adds, so that it can later be taken out of the mesh: mesh is known after finish().
+  const whole={mesh:null}
+  function apart(draw){
+   const from=position.length,cut=list=>new Float32Array(list.slice(from))
+   draw()
+   return {from:whole,start:from/3,count:(position.length-from)/3,data:{position:cut(position),normal:cut(normal),tile:cut(tile),color:cut(tint)}}
+  }
   function finish(){
    const g=new T.BufferGeometry()
    for(const [k,v] of [['position',position],['normal',normal],['tile',tile],['color',tint]])g.setAttribute(k,new T.Float32BufferAttribute(v,3))
-   root.add(new T.Mesh(g,material))
+   root.add(whole.mesh=new T.Mesh(g,material))
    if(trim.length){
     const boxes=new T.InstancedMesh(cube,cubeMaterial,trim.length),pose=new T.Object3D(),colour=new T.Color()
     trim.forEach(([x,y,z,w,h,d,c,turn],i)=>{
@@ -232,13 +255,14 @@ function createBuildingKit({T,scene,renderer,small=false}){
    }
    scene.add(root)
   }
-  return {root,random,fit,length,quad,wall,face,flat,block,volume,onWall,piers,ledges,rounded,curve,band,cap,sign,finish}
+  return {root,random,fit,length,quad,wall,face,flat,block,volume,onWall,piers,ledges,rounded,curve,band,cap,sign,apart,finish}
  }
  // Uploads the facades once every building is in place.
  function finish(){
   const mipmaps=layers[0].map((level,k)=>{
    const data=new Uint8Array(level.length*layers.length)
-   layers.forEach((chain,i)=>data.set(chain[k],i*level.length))
+   // The single layers go as soon as they are copied, or all of them would be in memory twice.
+   layers.forEach((chain,i)=>{data.set(chain[k],i*level.length);chain[k]=null})
    return {data,width:size>>k,height:size>>k}
   })
   // The one array texture of Three.js that takes ready mipmaps; the pixels are plain RGBA.
@@ -247,6 +271,8 @@ function createBuildingKit({T,scene,renderer,small=false}){
   t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
   t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
   t.needsUpdate=true
+  // The graphics card has its own copy from then on.
+  t.onUpdate=()=>{for(const level of t.mipmaps)level.data=null;t.onUpdate=null}
   uniform.value=t
   layers.length=0
  }

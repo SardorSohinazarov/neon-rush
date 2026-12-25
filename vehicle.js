@@ -33,13 +33,14 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   if(b.quaternion)body.quaternion.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)
   body.material=wallMaterial
   body.surface=b.surface
-  return {body,x:b.x,z:b.z,reach:80+Math.hypot(w,d)/2,active:false}
+  return {body,box:b,x:b.x,z:b.z,reach:80+Math.hypot(w,d)/2,active:false,gone:false}
  })
  const centre={x:Infinity,z:Infinity}
  function activate({x,z}){
   if(Math.hypot(x-centre.x,z-centre.z)<20)return
   centre.x=x;centre.z=z
   for(const o of obstacles){
+   if(o.gone)continue
    const near=Math.hypot(x-o.x,z-o.z)<o.reach
    if(near===o.active)continue
    o.active=near
@@ -47,6 +48,10 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
    else world.removeBody(o.body)
   }
  }
+ // Something broke off, or stands again.
+ const obstacleOf=box=>obstacles.find(o=>o.box===box)
+ function drop(box){const o=obstacleOf(box);if(!o)return;o.gone=true;if(o.active)world.removeBody(o.body);o.active=false}
+ function hold(box){const o=obstacleOf(box);if(o){o.gone=false;centre.x=Infinity}}
  for(const s of [-1,1]){
   fixed(s*limit,0,0,.5,40,2*limit+1).material=wallMaterial
   fixed(0,0,s*limit,2*limit+1,40,.5).material=wallMaterial
@@ -129,6 +134,8 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   }
  })
  chassis.addEventListener('collide',e=>{
+  // Rubbish that flies about does not dent the car.
+  if(e.body.collisionFilterGroup===8)return
   const q=e.contact,first=q.bi===chassis
   const speed=Math.abs(q.getImpactVelocityAlongNormal())
   if(speed<1.4 || (hit&&hit.speed>=speed))return
@@ -147,7 +154,7 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   for(const a of [chassis.velocity,chassis.angularVelocity,chassis.force,chassis.torque])a.setZero()
   chassis.aabbNeedsUpdate=true
   chassis.wakeUp()
-  for(const w of wheels){w.pivot.position.y=w.radius;w.driveForce=w.load=w.omega=0;w.grounded=false}
+  for(const w of wheels){w.pivot.position.y=w.radius;w.driveForce=w.load=w.omega=0;w.grounded=false;w.bump=null}
  }
  function step(dt){
   if(dt<=0)return
@@ -189,17 +196,23 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
    pivot.position.y=.20
    if(w.grounded){
     const p=ray.hitPointWorld,vel=chassis.getVelocityAtWorldPoint(p,new V())
-    const distance=ray.distance-(ray.body===ground||ray.body.surface?curbHeight(p.x,p.z,p.y):0)
+    const street=ray.body===ground||ray.body.surface,rise=street?curbHeight(p.x,p.z,p.y,w.radius):0
+    // Unevenness reaches the springs through the tyre, which swallows the shortest of it.
+    const uneven=street&&terrain?terrain.rough(p.x,p.z,p.y):0,was=w.bump??uneven
+    w.bump=was+(uneven-was)*(1-Math.exp(-dt*75))
+    const distance=ray.distance-rise-w.bump
     pivot.position.y=T.MathUtils.clamp(height+.21-distance+w.radius,.2,.58)
     // Preload balances static axle weights. Progressive bump stops limit bottoming.
     const compression=height+.21-distance
     const preload=mass*9.81*(front?1-profile.rearShare:profile.rearShare)/2
     const spring=profile.springs[axle]*compression+160000*Math.max(0,compression-.055)
-    const damping=profile.damping[axle]*vel.dot(n)
+    const damping=profile.damping[axle]*(vel.dot(n)-(w.bump-was)/dt)
     const load=T.MathUtils.clamp(preload+spring-damping,0,32000)
     w.load=load
     if(load>0)contacts++
     const forward=chassis.vectorToWorldFrame(new V(-Math.sin(a),0,-Math.cos(a)))
+    // The corner of a kerb pushes back while the wheel climbs it.
+    const bump=rise>0&&rise<.11?T.MathUtils.clamp((curbHeight(p.x+.04*forward.x,p.z+.04*forward.z,p.y,w.radius)-curbHeight(p.x-.04*forward.x,p.z-.04*forward.z,p.y,w.radius))/.08,-.6,.6):0
     const right=forward.cross(n);right.normalize()
     n.cross(right,forward)
     const along=vel.dot(forward),across=vel.dot(right)
@@ -217,10 +230,10 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
     push=T.MathUtils.clamp(push,-longitudinal,longitudinal)
     const available=Math.sqrt(grip*grip-push*push)*(1-.78*lock)
     const side=-(slide ? .12 : 1)*available*Math.tanh(profile.corner[axle]*across/Math.max(3,Math.abs(along)))
-    const force=n.scale(load).vadd(forward.scale(push)).vadd(right.scale(side))
+    const force=n.scale(load).vadd(forward.scale(push-Math.min(load,2*preload)*bump)).vadd(right.scale(side))
     chassis.applyForce(force,p.vsub(chassis.position))
     w.omega=engine.burnout&&!front?engine.rpm*Math.PI/(30*engine.ratio()):along*(1-lock)/radius
-   }else w.omega*=Math.exp(-dt*.3)
+   }else{w.omega*=Math.exp(-dt*.3);w.bump=null}
    wheel.rotation.x=(wheel.rotation.x-w.omega*dt)%(2*Math.PI)
   }
   const velocity=chassis.velocity
@@ -237,6 +250,7 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
    const rate=chassis.angularVelocity.dot(up)
    chassis.torque.vadd(up.scale(-mass*3.6*rate*(1-slip)),chassis.torque)
   }
+  api.before?.(dt)
   incoming.copy(velocity);throttle=gas
   world.step(dt)
   // Tyre forces are integrated after preStep. Suppress their low-speed kick only
@@ -256,7 +270,8 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   heading=yaw-T.MathUtils.clamp(angle,-.9,.9)
   drifting=engine.burnout||contacts>=2&&Math.abs(lateral)>2.4&&Math.abs(angle)>.17
  }
- return {get wingAngle(){return wingAngle},chassis,step,resetBody,height,offset}
+ const api={get wingAngle(){return wingAngle},chassis,step,resetBody,height,offset,world,drop,hold,before:null}
+ return api
 }
 
 

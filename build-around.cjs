@@ -118,7 +118,7 @@ Promise.all([load(),detected()]).then(([{elements},found])=>{
   if(!b.h&&!b.levels){
    const like=known.filter(k=>k.a>b.a*.62&&k.a<b.a*1.6&&k.narrow>b.narrow*.75&&k.narrow<b.narrow*1.33).map(k=>[hypot(k.x-b.x,k.z-b.z),k]).filter(k=>k[0]<160).sort((p,q)=>p[0]-q[0])[0]
    if(/^(garages?|service|shed|kiosk|industrial|detached)$/.test(b.type)){n=1;from=2}
-   else if(like&&b.type!=='house'){n=floors(like[1]);from=1}
+   else if(like&&b.type!=='house'){n=b.found?min(5,floors(like[1])):floors(like[1]);from=1} // no guessed towers on satellite outlines
    // Old quarters are one floor high; long narrow blocks of flats mostly four.
    else{from=2;n=b.type==='house'||b.a<230?1:b.type==='apartments'?(b.a>380?4:3):/^(school|kindergarten)$/.test(b.type)?(b.a>600?3:2):b.a<450?2:b.narrow>9&&b.narrow<17&&b.a>520?4:b.a<1500?2:3}
   }
