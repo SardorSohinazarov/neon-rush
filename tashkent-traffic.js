@@ -2,7 +2,7 @@
 // tashkentData.roads in their own lane, keep their distance, overtake, give way and stop at the lights.
 // They live around the player only and are light copies of the player's own cars (traffic-cars.data.js).
 // How often each car and colour is met, and how people drive, is a guess.
-const tashkentTraffic={update(){},cars:[],routes:[]}
+const tashkentTraffic={update(){},cars:[],routes:[],parked:[]}
 
 function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevice!=='undefined'&&touchDevice}){
  if(typeof trafficCars==='undefined')return
@@ -230,7 +230,32 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
   // Strong cars are driven a little more eagerly.
   eager:clamp((profiles[id]?.kW??100)/c.mass*2-.15,0,1),shapes:c.levels.map(l=>geometry(l,c.axles,c.size[0]/2))}))
  {const all=kinds.reduce((s,k)=>s+k.share,0);for(const k of kinds)k.share/=all}
- const COUNT=small?30:60,STEPS=small?[14,55]:[26,85]
+ // The lightest version for cars far away: corners that share a cell of a coarse grid become one.
+ function coarse(g,cell=.28){
+  const p=g.attributes.position,n=g.attributes.normal,cells=new Map(),same=new Map(),to=[],place=[],index=[]
+  for(let i=0;i<p.count;i++){
+   const at=[p.getX(i),p.getY(i),p.getZ(i)],k=at.map(v=>round(v/cell)).join(),q=[n.getX(i),n.getY(i),n.getZ(i)],m=q.map(abs).indexOf(max(...q.map(abs)))
+   const c=cells.get(k)??cells.set(k,{sum:[0,0,0],n:0}).get(k),face=k+'/'+m+(q[m]<0)+g.attributes.kind.getX(i)
+   at.forEach((v,j)=>c.sum[j]+=v);c.n++
+   place[i]=c;to[i]=same.get(face)??same.set(face,i).get(face)
+  }
+  const ix=g.index
+  for(let i=0;i<ix.count;i+=3){
+   const t=[0,1,2].map(j=>ix.getX(i+j)),[a,b,c]=t.map(v=>place[v])
+   if(a!==b&&b!==c&&c!==a)index.push(...t.map(v=>to[v]))
+  }
+  // Only the corners still in use.
+  const used=[...new Set(index)],at=new Map(used.map((v,i)=>[v,i])),out=new T.BufferGeometry()
+  for(const [name,a] of Object.entries(g.attributes)){
+   const list=new a.array.constructor(used.length*a.itemSize)
+   used.forEach((v,i)=>{for(let j=0;j<a.itemSize;j++)list[i*a.itemSize+j]=name==='position'?place[v].sum[j]/place[v].n:a.array[v*a.itemSize+j]})
+   out.setAttribute(name,new T.BufferAttribute(list,a.itemSize,a.normalized))
+  }
+  out.setIndex(index.map(v=>at.get(v)))
+  return out
+ }
+ for(const k of kinds)k.shapes.push(coarse(k.shapes.at(-1)))
+ const COUNT=small?30:60,STEPS=small?[14,55,110]:[26,85,150]
  const material=new T.MeshStandardMaterial({vertexColors:true,envMapIntensity:1.15})
  material.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader
@@ -258,7 +283,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=part==0?.28:part==1?.3:part==3?.75:0.;')
    .replace('#include <emissivemap_fragment>','if(part==4)totalEmissiveRadiance+=vec3(1.7,.03,.02)*(.06+vSigns.x);if(part==7)totalEmissiveRadiance+=vec3(.34,.36,.4);if(outer&&part>3&&(vSide<0.?vSigns.y:vSigns.z)>.5)totalEmissiveRadiance=vec3(2.,.62,.03);')
  }
- for(const k of kinds)k.meshes=k.shapes.map(g=>{
+ const layer=(shapes,COUNT)=>shapes.map(g=>{
   const signs=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4),rolling=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4)
   g.setAttribute('signs',signs);g.setAttribute('rolling',rolling)
   const mesh=new T.InstancedMesh(g,material,COUNT)
@@ -270,6 +295,7 @@ vec3 turnWheel(vec3 p,vec3 o){
   scene.add(mesh)
   return mesh
  })
+ for(const k of kinds)k.meshes=layer(k.shapes,COUNT)
  const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,
   vertexShader:'attribute float strength;varying vec2 vAt;varying float vStrength;void main(){vAt=uv*2.-1.;vStrength=strength;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
   fragmentShader:'varying vec2 vAt;varying float vStrength;void main(){vec2 e=1.-smoothstep(vec2(.45,.72),vec2(1.),abs(vAt));gl_FragColor=vec4(.02,.02,.03,.62*e.x*e.y*vStrength);}'}),COUNT)
@@ -283,7 +309,8 @@ vec3 turnWheel(vec3 p,vec3 o){
  const paints=[[.5,0xf1f2f0],[.13,0x9da2a6],[.11,0x4a4f55],[.1,0x16181b],[.05,0x23406b],[.04,0x7d1b20],[.04,0xb8ad98],[.03,0x2f5f8f]]
  const pick=list=>{let r=random();return list.find(k=>(r-=k.share??k[0])<0)??list[0]}
  const cars=[],NEAR=48,FAR=470
- let world=null,rubber=null,clock=0,tick=0
+ const parked=[],shoved=[]
+ let world=null,rubber=null,clock=0,tick=0,shown=-1
  const sample=(r,s,o)=>{
   const i=clamp(floor(s),0,r.n-2),t=clamp(s-i,0,1)
   o.x=r.x[i]+(r.x[i+1]-r.x[i])*t;o.y=r.y[i]+(r.y[i+1]-r.y[i])*t;o.z=r.z[i]+(r.z[i+1]-r.z[i])*t
@@ -415,7 +442,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    }
   }
   const mine=r.rank[clamp(floor(car.s),0,r.n-1)]
-  for(const o of cars){
+  for(const o of shoved.length?[...cars,...shoved]:cars){
    if(o===car||!o.live||abs(o.y-car.y)>7)continue
    const ex=o.x-car.x,ez=o.z-car.z
    if(ex*ex+ez*ez>(look+o.L)**2)continue
@@ -475,6 +502,7 @@ vec3 turnWheel(vec3 p,vec3 o){
  // player do not feel them (their rays see group 1 only) and they never press on the ground.
  const up=new T.Vector3(),along=new T.Vector3(),across=new T.Vector3(),basis=new T.Matrix4(),turn=new T.Quaternion(),pose=new T.Matrix4(),one=new T.Vector3(1,1,1),centre=new T.Vector3()
  function attitude(car){
+  if(car.parked)return turn.copy(car.lie)
   // Pitch and roll follow the road under both ends of the car.
   const r=car.route,a=clamp(floor(car.s-car.L*.3),0,r.n-1),b=clamp(floor(car.s+car.L*.3),0,r.n-1),run=hypot(r.x[b]-r.x[a],r.z[b]-r.z[a])||1
   along.set(-car.dx,-(r.y[b]-r.y[a])/run,-car.dz).normalize()
@@ -495,7 +523,7 @@ vec3 turnWheel(vec3 p,vec3 o){
   body.material=rubber
   body.linearFactor.set(1,0,1);body.angularFactor.set(0,1,0)
   body.addEventListener('collide',e=>{
-   const other=cars.find(c=>c.live&&c.body===e.body)
+   const other=cars.find(c=>c.live&&c.body===e.body)??parked.find(c=>c.body===e.body)
    if(e.body!==player.chassis&&!other?.crashed)return
    const hard=abs(e.contact.getImpactVelocityAlongNormal())
    car.force=0;car.rest=0
@@ -546,6 +574,7 @@ vec3 turnWheel(vec3 p,vec3 o){
   }else car.v=0
   car.push=0;car.side=car.shift;car.slip=0;springs(car,0,0,dt)
   car.rest=car.v<.15?car.rest+dt:0
+  if(car.parked)return
   if(car.rest>3.5&&car.blow<5){
    // Back onto the path from where it was pushed to, if that is close enough.
    const r=car.route
@@ -628,15 +657,18 @@ vec3 turnWheel(vec3 p,vec3 o){
    if(car.body)setBody(car)
    drive(car,dt)
   }
+  standing(dt,eye)
   draw(dt,eye)
  }
+ // Parked cars change to a lighter version sooner: there are many of them, all around.
+ const version=d=>d<STEPS[0]?0:d<STEPS[1]?1:d<STEPS[2]?2:3
  function draw(dt,eye){
   for(const k of kinds)for(const m of k.meshes)m.count=0
   let n=0
   const flash=clock*1.45%1<.55?1:0
   for(const car of cars){
    if(!car.live)continue
-   const d=hypot(car.x-player.x,car.z-player.z),seen=eye?hypot(car.x-eye.x,car.y-eye.y,car.z-eye.z):d,k=car.kind,m=k.meshes[seen<STEPS[0]?0:seen<STEPS[1]?1:2]??k.meshes[0],i=m.count++,r=car.route,[,,signs,rolling]=m.moving
+   const d=hypot(car.x-player.x,car.z-player.z),seen=eye?hypot(car.x-eye.x,car.y-eye.y,car.z-eye.z):d,k=car.kind,m=k.meshes[version(seen)],i=m.count++,r=car.route,[,,signs,rolling]=m.moving
    if(car.crashed)turn.setFromAxisAngle(up.set(0,1,0),car.yaw)
    else attitude(car)
    centre.set(car.x,car.y,car.z)
@@ -657,5 +689,66 @@ vec3 turnWheel(vec3 p,vec3 o){
   shade.count=n
   shade.instanceMatrix.needsUpdate=strength.needsUpdate=true
  }
- Object.assign(tashkentTraffic,{cars,routes,lights,kinds,player})
+ // --- Parked cars. They are like the others that were hit: a car that is pushed slides and stays there.
+ function standing(dt,eye){
+  let moved=false
+  for(const car of parked){
+   const d=hypot(car.x-player.x,car.z-player.z),close=d<NEAR+car.L/2&&abs(car.y-player.y)<5
+   if(close&&!car.body)embody(car)
+   else if(car.body&&d>NEAR+20){world.removeBody(car.body);car.body=null;car.v=0}
+   if(!car.body)continue
+   if(!car.crashed){setBody(car);continue}
+   if(!shoved.includes(car))shoved.push(car)
+   // Once it stands it is as still as before.
+   if(car.rest>1.5){car.crashed=false;car.v=0;car.rest=0;lay(car);shown=-1;continue}
+   slideOn(car,dt)
+   turn.setFromAxisAngle(up.set(0,1,0),car.yaw);car.lie.copy(turn)
+   moved=true
+  }
+  if(!moved&&tick-shown<6&&shown>=0)return
+  shown=tick
+  for(const k of kinds)for(const m of k.still??[])m.count=0
+  let n=0
+  const from=eye??player
+  for(const car of parked){
+   const d=hypot(car.x-from.x,car.y-from.y,car.z-from.z)
+   // From above they are seen further.
+   const far=eye?700:SIGHT
+   if(d>far)continue
+   const m=car.kind.still[version(d*1.5)],i=m.count++,[,,signs,rolling]=m.moving
+   pose.compose(centre.set(car.x,car.y,car.z),car.lie,one)
+   m.setMatrixAt(i,pose);m.setColorAt(i,car.paint)
+   const seen=min(1,(far-d)/30)
+   signs.setXYZW(i,0,0,0,seen);rolling.setXYZW(i,car.spin,0,car.dive,car.lean)
+   centre.y+=.035
+   pose.compose(centre,car.lie,across.set(car.W*1.22,1,car.L*1.1))
+   under.setMatrixAt(n,pose);dark.setX(n++,seen)
+  }
+  for(const k of kinds)for(const m of k.still??[])for(const a of m.moving)a.needsUpdate=true
+  under.count=n
+  under.instanceMatrix.needsUpdate=dark.needsUpdate=true
+ }
+ // The car stands on the ground under its four corners.
+ function lay(car){
+  const f=-Math.sin(car.yaw),g=-Math.cos(car.yaw),a=car.kind.base/2,b=car.W*.42,level=(s,t)=>terrain.road(car.x+f*s-g*t,car.z+g*s+f*t)
+  const front=(level(a,b)+level(a,-b))/2,back=(level(-a,b)+level(-a,-b))/2,right=(level(a,b)+level(-a,b))/2,left=(level(a,-b)+level(-a,-b))/2
+  car.y=(front+back)/2
+  along.set(-f,(back-front)/(2*a),-g).normalize();across.set(-g,(right-left)/(2*b),f).normalize()
+  up.crossVectors(along,across).normalize();across.crossVectors(up,along)
+  car.lie.setFromRotationMatrix(basis.makeBasis(across,up,along))
+ }
+ const SIGHT=small?120:180,common=kinds.filter(k=>k.id!=='agera'),sum=common.reduce((s,k)=>s+k.share,0)
+ for(const place of tashkentParkedPlaces({roads,terrain,buildings,random,small})){
+  let r=random()*sum
+  const kind=common.find(k=>(r-=k.share)<0)??common[0]
+  const car={...place,parked:true,live:true,kind,L:kind.L,W:kind.W,dx:-Math.sin(place.yaw),dz:-Math.cos(place.yaw),lie:new T.Quaternion(),paint:new T.Color(pick(paints)[1]),
+   v:0,side:0,shift:0,slip:0,spin:random()*6,push:0,force:0,dive:0,diveV:0,lean:0,leanV:0,rest:0,blow:0,stuck:0,crashed:false,body:null}
+  lay(car);parked.push(car)
+ }
+ for(const k of common)k.still=layer(k.shapes.map(g=>g.clone()),max(1,parked.filter(c=>c.kind===k).length))
+ const dark=new T.InstancedBufferAttribute(new Float32Array(max(1,parked.length)),1).setUsage(T.DynamicDrawUsage)
+ const under=new T.InstancedMesh(shade.geometry.clone().setAttribute('strength',dark),shade.material,max(1,parked.length))
+ under.frustumCulled=false;under.count=0;under.renderOrder=2;under.name='Parked shadows'
+ scene.add(under)
+ Object.assign(tashkentTraffic,{cars,routes,lights,kinds,player,parked})
 }

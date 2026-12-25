@@ -80,6 +80,8 @@ const tashkentGround={
    const x=b.p.map(q=>q[0]),z=b.p.map(q=>q[1]),long=Math.hypot(Math.max(...x)-Math.min(...x),Math.max(...z)-Math.min(...z))
    line(b.p,long<18?4:long<45?9:15)
   }
+  // Parked cars stand on paving too.
+  for(const c of tashkentTraffic.parked)line([[c.x-c.dx*3,c.z-c.dz*3],[c.x+c.dx*3,c.z+c.dz*3]],3.4)
   for(const r of data.roads)line(r.p,r.p[0][2]+(r.kind==='service'?3.4:7))
   if(typeof tashkentAround!=='undefined')for(const b of tashkentAround.buildings){const p=tashkentAroundShape(b[3]);line([...p,p[0]],4)}
   g.restore()

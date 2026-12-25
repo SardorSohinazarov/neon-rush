@@ -66,13 +66,13 @@ function tashkentYards({random,inside,segment,free,grow,pick,thin,park}){
  const near=(lines,x,z,d)=>lines.some(p=>{for(let i=1;i<p.length;i++)if(segment(x,z,p[i-1],p[i])<d)return true;return false})
  const span=(p,k)=>[Math.min(...p.map(q=>q[k]))-24,Math.max(...p.map(q=>q[k]))+24]
  const walls=plots.map(({p})=>({p,x:span(p,0),z:span(p,1)}))
- for(let x=bounds.x0+8;x<bounds.x1-8;x+=9)for(let z=bounds.z0+8;z<bounds.z1-8;z+=9){
-  const X=x+random()*8,Z=z+random()*8,roll=random()
+ for(let x=bounds.x0+8;x<bounds.x1-8;x+=8)for(let z=bounds.z0+8;z<bounds.z1-8;z+=8){
+  const X=x+random()*7.3,Z=z+random()*7.3,roll=random()
   // Trees stand in loose groups with open ground between them.
   const group=.5+.5*Math.sin(X*.047+1.7*Math.sin(Z*.031))*Math.sin(Z*.052+1.3*Math.sin(X*.027))
-  if(roll>.75*thin||bare.some(([a,b,c,d])=>X>a&&X<b&&Z>c&&Z<d)||inside(park,X,Z)||parks.some(p=>inside(p,X,Z)))continue
+  if(roll>.9*thin||bare.some(([a,b,c,d])=>X>a&&X<b&&Z>c&&Z<d)||inside(park,X,Z)||parks.some(p=>inside(p,X,Z)))continue
   const yard=walls.some(b=>X>b.x[0]&&X<b.x[1]&&Z>b.z[0]&&Z<b.z[1]&&near([b.p],X,Z,24))
-  if(roll>(yard?.25+.5*group:.55*group*group)*thin||!free(X,Z,2.6)||near(wide,X,Z,27))continue
+  if(roll>(yard?.42+.43*group:.55*group*group)*thin||!free(X,Z,2.6)||near(wide,X,Z,27))continue
   grow(pick(yard?[['broad',.5],['round',.26],['spruce',.12],['plum',.07],['thuja',.05]]:[['broad',.55],['spruce',.25],['round',.2]]),X,Z)
  }
 }
