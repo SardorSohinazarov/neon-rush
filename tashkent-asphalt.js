@@ -29,7 +29,7 @@ const tashkentAsphalt={
    g.beginPath();for(const p of points)g.lineTo(...p);g.stroke()
   })
   for(const [x,y,w,h,v] of [[3,5,1.7,4.6,92],[14.6,12,2.4,2.2,104],[8.2,24,1.3,7.5,98],[19,31,2.1,3.4,158],[5.4,40,2.6,1.9,88]]){
-   tiled(()=>{g.fillStyle='rgba('+v+',0,110,.8)';g.fillRect(x,y,w,h)})
+   tiled(()=>{g.fillStyle='rgba('+v+',0,120,.38)';g.fillRect(x,y,w,h)})
    seal([[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]],.05,130)
   }
   for(let i=0;i<9;i++){
@@ -63,9 +63,9 @@ const tashkentAsphalt={
  float track=used*(1.-smoothstep(.12,.42,abs(middle-.76))),oil=used*(1.-smoothstep(.05,.45,middle));
  float edge=onRoad*smoothstep(.5,.9,vLane.w)*(1.-smoothstep(.1,1.1,vLane.z*.5-abs(vLane.x)));
  float seal=smoothstep(.1,.5,wear.g);
- diffuseColor.rgb*=(.62+.62*stone)*(.55+.9*wear.r)*(1.-.13*track-.1*oil)*(1.-.45*seal);
+ diffuseColor.rgb*=(.62+.62*stone)*(.55+.9*wear.r)*(1.-.06*track-.045*oil)*(1.-.2*seal);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.2,.16)*(.6+.6*stone),edge*(.25+.35*city.b));
- polish=clamp(.35+.5*track+.35*seal+.5*(wear.b-.5)-.3*edge,0.,1.);
+ polish=clamp(.35+.24*track+.15*seal+.5*(wear.b-.5)-.3*edge,0.,1.);
 #include <normal_fragment_begin>`)
     // directLight still holds the sun here, already without the car's shadow.
     .replace('#include <aomap_fragment>',`#include <aomap_fragment>
