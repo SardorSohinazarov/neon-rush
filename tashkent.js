@@ -32,14 +32,15 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
 
  let order=-40
  function layer(map,tile,color,solid=false,cells=null){
-  const position=[],uv=[]
+  // Asphalt also keeps its place on the road: metres across, metres along, width, dust.
+  const position=[],uv=[],lane=map===asphalt?[]:null
   let level=surface,cut=null
   // Split large faces so they bend with the ground.
   function tri(a,b,c){
    const ab=Math.hypot(a[0]-b[0],a[1]-b[1]),bc=Math.hypot(b[0]-c[0],b[1]-c[1]),ca=Math.hypot(c[0]-a[0],c[1]-a[1])
    const most=Math.max(ab,bc,ca)
    if(most>14&&!solid){
-    const mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2]
+    const mid=(p,q)=>p.map((v,i)=>(v+q[i])/2)
     if(most===ab){const m=mid(a,b);tri(a,m,c);tri(m,b,c)}
     else if(most===bc){const m=mid(b,c);tri(a,b,m);tri(a,m,c)}
     else{const m=mid(c,a);tri(a,b,m);tri(m,b,c)}
@@ -47,7 +48,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    }
    if(cut&&cut((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3))return
    const up=(b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1])>0
-   for(const p of up?[a,b,c]:[a,c,b]){position.push(p[0],level(p[0],p[1]),p[1]);uv.push(p[0]/tile,p[1]/tile)}
+   for(const p of up?[a,b,c]:[a,c,b]){position.push(p[0],level(p[0],p[1]),p[1]);uv.push(p[0]/tile,p[1]/tile);lane?.push(...p.length>2?p.slice(2):[p[0],p[1],0,0])}
   }
   return {
    tri,
@@ -58,14 +59,26 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
     const ring=p.slice(0,-1).map(q=>new T.Vector2(q[0],q[1]))
     for(const f of T.ShapeUtils.triangulateShape(ring,[]))tri(...f.map(i=>[ring[i].x,ring[i].y]))
    },
-   ribbon(line,extra=0){
-    const {left,right}=sides(line,extra)
+   // border(x,z) tells whether the edge of the road is a real one there, where dust gathers.
+   ribbon(line,extra=0,border=null){
+    // Short steps, because roads often run into each other halfway.
+    if(border)line=line.flatMap((b,i)=>{
+     const a=line[i-1],n=a?Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/12)):1
+     return Array.from({length:n},(_,k)=>k===n-1?b:[0,1,2].map(j=>a[j]+(b[j]-a[j])*(k+1)/n))
+    })
+    const {left,right}=sides(line,extra),at=[Math.abs(line[0][0]*7+line[0][1]*3)%97]
+    for(let i=1;i<line.length;i++)at.push(at[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]))
+    const dust=[left,right].map(side=>side.map(p=>border?.(p[0],p[1])?1:0))
+    line.forEach(([,,w],i)=>{left[i].push(w/2+extra,at[i],w,dust[0][i]);right[i].push(-w/2-extra,at[i],w,dust[1][i])})
     for(let i=1;i<line.length;i++)this.quad(left[i-1],right[i-1],right[i],left[i])
     for(const end of [0,line.length-1]){
      const [x,z,w]=line[end],r=w/2+extra
+     const p=line[Math.max(0,end-1)],q=line[Math.min(line.length-1,end+1)],len=Math.hypot(q[0]-p[0],q[1]-p[1])||1
+     const dx=(q[0]-p[0])/len,dz=(q[1]-p[1])/len
+     const rim=a=>{const c=r*Math.cos(a),s=r*Math.sin(a),t=(c*dz-s*dx)/(2*r);return [x+c,z+s,c*dz-s*dx,at[end]+c*dx+s*dz,w,dust[0][end]*(.5+t)+dust[1][end]*(.5-t)]}
      for(let i=0;i<14;i++){
       const a=i*Math.PI/7,b=a+Math.PI/7
-      tri([x,z],[x+r*Math.cos(a),z+r*Math.sin(a)],[x+r*Math.cos(b),z+r*Math.sin(b)])
+      tri([x,z,0,at[end],w,(dust[0][end]+dust[1][end])/2],rim(a),rim(b))
      }
     }
    },
@@ -73,7 +86,8 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
     const normal=new Float32Array(position.length)
     for(let i=1;i<normal.length;i+=3)normal[i]=1
     // Heavy layers are cut into cells; light ones stay in one piece.
-    tashkentCells(T,scene,{position:[position,3],normal:[normal,3],uv:[uv,2]},tashkentGround.look(new T.MeshLambertMaterial({map,color,depthWrite:solid,polygonOffset:solid,polygonOffsetFactor:2,polygonOffsetUnits:8}),map===grass?solid?'soil':'lawn':'hard'),
+    const look=map===asphalt?m=>tashkentAsphalt.look(T,tashkentGround.look(m,'hard'),typeof touchDevice!=='undefined'&&touchDevice):m=>tashkentGround.look(m,map===grass?solid?'soil':'lawn':'hard')
+    tashkentCells(T,scene,{position:[position,3],normal:[normal,3],uv:[uv,2],...lane&&{lane:[lane,4]}},look(new T.MeshLambertMaterial({map,color,depthWrite:solid,polygonOffset:solid,polygonOffsetFactor:2,polygonOffsetUnits:8})),
      {cell:position.length>270000?440:1320,...cells,order:order++,receiveShadow:true})
    }
   }
@@ -234,8 +248,8 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  // Outline 203 is only the canopy of the planetarium.
  plots.forEach(({p},i)=>{if(i!==203)footprint.polygon(p)})
  footprint.done()
- const tar=layer(asphalt,6,0x87888c)
- for(const r of roads){tar.on(levelOf(r),r.deep?null:openCut);tar.ribbon(r.p)}
+ const tar=layer(asphalt,6,0x87888c,false,{cell:440})
+ roads.forEach((r,id)=>{tar.on(levelOf(r),r.deep?null:openCut);tar.ribbon(r.p,0,(x,z)=>!covered(x,z,id,.3))})
  tar.done()
  paintStreetsAround?.()
 
