@@ -5,7 +5,7 @@
 // Where grass grows between the buildings is a guess from the distance to walks, driveways and walls:
 // on satellite pictures the yards of Tashkent are pale paving and dust, and the green is tree crowns.
 const tashkentGround={
- map:{value:null},wide:{value:null},reach:700,limit:1400,edge:660,
+ map:{value:null},wide:{value:null},paved:{value:null},reach:700,limit:1400,edge:660,
  // Haze that begins outside the map and hides where the surroundings end, whatever the camera height.
  hazeCode(s){
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vGround;')
@@ -27,14 +27,23 @@ const tashkentGround={
    // Texture detail shifts the border between grass and earth, so it is frayed.
    soil:`float grain=sampledDiffuseColor.r;
  float bare=smoothstep(.2,1.,city.g+(grain-.45)*.7);
- diffuseColor.rgb=mix(mix(vec3(.062,.082,.034),vec3(.105,.115,.055),city.b),mix(vec3(.185,.162,.128),vec3(.285,.26,.212),city.b),bare)*(.55+grain);`,
+ diffuseColor.rgb=mix(mix(vec3(.062,.082,.034),vec3(.105,.115,.055),city.b),mix(vec3(.165,.147,.112),vec3(.25,.228,.18),city.b),bare)*(.55+grain);
+ // Paving by the walls and roads: tiles of half a metre, greyer concrete here and there.
+ float slab=smoothstep(.4,.6,texture2D(pavedMap,vGround/${2*this.reach}.+.5).r+(grain-.45)*.12);
+ vec2 cell=vGround/.5,wide=fwidth(cell);
+ if(slab>0.){
+  vec2 line=smoothstep(wide*.5+.02,wide*1.5+.03,.5-abs(fract(cell)-.5));
+  float joint=mix(1.,mix(.8,1.,line.x*line.y),clamp(1.6-3.*max(wide.x,wide.y),0.,1.));
+  float tone=1.+.1*(fract(sin(dot(floor(cell),vec2(12.98,78.23)))*43758.5)-.5)*clamp(1.6-3.*max(wide.x,wide.y),0.,1.);
+  diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.25,.238,.215),vec3(.33,.305,.262),city.b)*(.8+.45*grain)*joint*tone,slab);
+ }`,
    lawn:'diffuseColor.rgb*=mix(vec3(.56,.68,.56),vec3(1.,.93,.82),city.b);',
    hard:'diffuseColor.rgb*=.86+.28*city.b;'
   }[kind]
   material.onBeforeCompile=s=>{
-   s.uniforms.cityMap=this.map;s.uniforms.wideMap=this.wide
+   s.uniforms.cityMap=this.map;s.uniforms.wideMap=this.wide;s.uniforms.pavedMap=this.paved
    this.hazeCode(s)
-   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D cityMap,wideMap;vec4 city;')
+   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D cityMap,wideMap,pavedMap;vec4 city;')
     .replace('#include <color_fragment>',`#include <color_fragment>
  city=texture2D(cityMap,vGround/${2*this.reach}.+.5);
  {float m=max(abs(vGround.x),abs(vGround.y));
@@ -50,7 +59,29 @@ const tashkentGround={
  // The surroundings get a second, coarser one.
  bake({small=false,...rest}){
   this.map.value=this.picture({...rest,R:this.reach,size:small?1024:2048,res:small?2048:4096})
+  this.paved.value=this.paving(rest.T,this.reach,small?1024:2048)
   this.wide.value=this.picture({...rest,R:this.limit,size:1024,res:2048})
+ },
+ // Where the ground is paved: round the buildings and along the roads. White is paved; beyond the
+ // picture nothing is.
+ paving(T,R,size){
+  const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true}),data=tashkentData
+  canvas.width=canvas.height=size
+  g.fillRect(0,0,size,size)
+  g.save();g.scale(size/2/R,size/2/R);g.translate(R,R);g.lineCap=g.lineJoin='round';g.strokeStyle='#fff'
+  const line=(p,w)=>{g.lineWidth=w;g.beginPath();for(const q of p)g.lineTo(q[0],q[1]);g.stroke()}
+  for(const b of data.buildings){
+   const x=b.p.map(q=>q[0]),z=b.p.map(q=>q[1]),long=Math.hypot(Math.max(...x)-Math.min(...x),Math.max(...z)-Math.min(...z))
+   line(b.p,long<18?4:long<45?9:15)
+  }
+  for(const r of data.roads)line(r.p,r.p[0][2]+(r.kind==='service'?3.4:7))
+  if(typeof tashkentAround!=='undefined')for(const b of tashkentAround.buildings){const p=tashkentAroundShape(b[3]);line([...p,p[0]],4)}
+  g.restore()
+  g.lineWidth=4;g.strokeStyle='#000';g.strokeRect(0,0,size,size)
+  const map=new T.CanvasTexture(canvas)
+  map.flipY=false;map.format=T.RedFormat;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
+  map.anisotropy=4
+  return map
  },
  picture({T,renderer,scene,surface,sun,R,size,res}){
   const data=tashkentData
@@ -58,10 +89,12 @@ const tashkentGround={
   // Drawn by the processor: thousands of wide see-through strokes made the graphics driver reset.
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true})
   canvas.width=canvas.height=1024
+  // On black: see-through white reaches the texture as full white.
+  g.fillRect(0,0,1024,1024)
   g.scale(512/R,512/R);g.translate(R,R);g.lineCap=g.lineJoin='round'
   const trace=p=>{g.beginPath();for(const q of p)g.lineTo(q[0],q[1])}
-  g.strokeStyle='rgba(255,255,255,.13)'
-  for(const [lines,steps] of [[data.roads.filter(r=>r.kind==='service').map(r=>[r.p,r.p[0][2]]),[1,2.4,4,6,8.5]],[data.paths.map(r=>[r.p,r.w]),[.8,1.8,3]],[data.buildings.map(b=>[b.p,0]),[2,4,7,11,16]]])
+  g.strokeStyle='rgba(255,255,255,.18)'
+  for(const [lines,steps] of [[data.roads.filter(r=>r.kind==='service').map(r=>[r.p,r.p[0][2]]),[1,2.4,4,6,8.5]],[data.paths.map(r=>[r.p,r.w]),[.8,1.8,3]],[data.buildings.map(b=>[b.p,0]),[4,7,11,16]]])
    for(const [p,w] of lines)for(const s of steps){g.lineWidth=w+2*s;trace(p);g.stroke()}
   // Yards of the quarters around the map.
   if(typeof tashkentAround!=='undefined')for(const b of tashkentAround.buildings){
@@ -132,7 +165,7 @@ void main(){
   open+=1.-smoothstep(1.5,9.,(p.z-textureLod(topDepth,p.xy,0.).r)*ranges.y);
  }
  float slow=cloud(at/70.),fine=cloud(at/11.+40.);
- float bare=.62*slow+.38*fine-.24+.7*textureLod(wear,vAt,0.).r;
+ float bare=.62*slow+.38*fine-.26+.8*textureLod(wear,vAt,0.).r;
  gl_FragColor=vec4(sun/20.,clamp(bare,0.,1.),clamp((.55*cloud(at/38.+90.)+.45*fine-.5)*1.9+.5,0.,1.),mix(.58,1.,open/20.));
 }`}))
   quad.frustumCulled=false

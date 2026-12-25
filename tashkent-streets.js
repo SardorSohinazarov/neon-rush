@@ -463,7 +463,11 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   for(let i=0;i<380;i++){const t=random(),w=(1-t)*88+12;spot(384+(random()*2-1)*w,26+(1-t)*204,3,13+random()*9,(random()-.5)*1.6,115+random()*140|0)}
   // Lower half: dense leaves for hedges, and a white corner for bark.
   g.fillStyle='#777';g.fillRect(0,256,512,256)
-  for(let i=0;i<5200;i++)spot(random()*512,288+random()*224,4+random()*4,2+random()*2,random()*7,60+random()*195|0)
+  for(let i=0;i<5200;i++){
+   // Leaves at the left edge go on at the right one, as hedges repeat the picture along their length.
+   const x=random()*512,o=[288+random()*224,3+random()*3,2+random()*1.5,random()*7,85+random()*135|0]
+   spot(x,...o);if(x<8)spot(x+512,...o);if(x>504)spot(x-512,...o)
+  }
   g.fillStyle='#fff';g.fillRect(0,256,512,24)
  })
  const clock={value:0},plain=[.5,.475]
@@ -494,19 +498,21 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
   const middle=masses.reduce((s,m)=>s+m[1],0)/masses.length,low=min(...masses.map(m=>m[1]-m[4])),high=max(...masses.map(m=>m[1]+m[4]))
   for(const [x,y,z,r,h] of masses){
    const ico=new T.IcosahedronGeometry(1,0),v=(ico.index?ico.toNonIndexed():ico).attributes.position
-   for(let i=0;i<v.count;i++){const n=[v.getX(i),v.getY(i),v.getZ(i)];const k=.6+.12*sin(n[0]*9+n[1]*7+n[2]*11+x*40);put([x+n[0]*r*k,y+n[1]*h*k,z+n[2]*r*k],n,.25+n[0]*.22+n[2]*.05,.2+n[1]*.17,[.46,.46,.46],0)}
+   for(let i=0;i<v.count;i++){const n=[v.getX(i),v.getY(i),v.getZ(i)];const k=.6+.12*sin(n[0]*9+n[1]*7+n[2]*11+x*40);put([x+n[0]*r*k,y+n[1]*h*k,z+n[2]*r*k],n,.25+n[0]*.22+n[2]*.05,.2+n[1]*.17,[.6,.6,.6],0)}
   }
   for(let i=0;i<cards;i++){
    const [x,y,z,r,h]=masses[i%masses.length],n=floor(i/masses.length),v=.96-1.8*((n*.618+.31*(i%masses.length))%1),a=i*2.39996,q=Math.sqrt(max(0,1-v*v))
-   const e=.7+random()*.3,p=[x+q*cos(a)*r*e,y+v*h*e,z+q*sin(a)*r*e],o=new T.Vector3(p[0]*2.4+q*cos(a)*.5+(random()-.5)*.4,(p[1]-middle)*2.2+v*.5,p[2]*2.4+q*sin(a)*.5+(random()-.5)*.4).normalize()
+   const e=.68+random()*.24,p=[x+q*cos(a)*r*e,y+v*h*e,z+q*sin(a)*r*e],light=new T.Vector3(p[0]*2.4+q*cos(a)*.5+(random()-.5)*.4,(p[1]-middle)*2.2+v*.5,p[2]*2.4+q*sin(a)*.5+(random()-.5)*.4).normalize()
+   // Light falls on the crown as a whole, but each card lies on its own mass of leaves, or it would stick out.
+   const o=needles?light:new T.Vector3(q*cos(a),v,q*sin(a)).multiplyScalar(1.7).add(light).normalize()
    const u=new T.Vector3(-o.z,0,o.x)
    if(u.lengthSq()<.01)u.set(1,0,0)
    u.normalize()
    const w=new T.Vector3().crossVectors(u,o),k=size*(.8+random()*.4)
    if(w.y<0)w.negate()
    if(!needles){const t=random()*6.28,s=u.clone();u.multiplyScalar(cos(t)).addScaledVector(w,sin(t));w.multiplyScalar(cos(t)).addScaledVector(s,-sin(t))}
-   const nn=[o.x*.85,o.y*.85+.3,o.z*.85],c=.74+.36*clamp((p[1]-low)/(high-low),0,1),u0=needles?.505:.005
-   for(const [e,f] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])put([0,1,2].map(j=>p[j]+u.getComponent(j)*e*k+w.getComponent(j)*f*k),nn,u0+(e+1)*.245,.505+(f+1)*.245,[c,c,c],0)
+   const nn=[light.x*.85,light.y*.85+.3,light.z*.85],c=.74+.36*clamp((p[1]-low)/(high-low),0,1),u0=needles?.505:.005
+   for(const [e,f] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])put([0,1,2].map(j=>p[j]+u.getComponent(j)*e*k+w.getComponent(j)*f*k-(needles||e===f?0:.6*k*o.getComponent(j))),nn,u0+(e+1)*.245,.505+(f+1)*.245,[c,c,c],0)
   }
   const g=new T.BufferGeometry()
   for(const [k,v,n] of [['position',out.position,3],['normal',out.normal,3],['uv',out.uv,2],['color',out.colour,3],['bark',out.bark,1]])g.setAttribute(k,new T.Float32BufferAttribute(v,n))
@@ -538,15 +544,15 @@ function buildTashkentStreets({T,kit,buildings,surface,ground=terrain,small=type
  const hedges={position:[],normal:[],uv:[],colour:[],bark:[]}
  // One clipped piece between two points, higher than the kerb.
  function hedge(p,q,h,w){
-  const l=hypot(q[0]-p[0],q[1]-p[1]),fx=(q[0]-p[0])/l,fz=(q[1]-p[1])/l,n=[-fz,fx],c=.8+random()*.2,u=random()*.6,v=random()*.12
+  const l=hypot(q[0]-p[0],q[1]-p[1]),fx=(q[0]-p[0])/l,fz=(q[1]-p[1])/l,n=[-fz,fx],c=.8+random()*.2,u=random()*.6,v=random()*.02,LEAF=3.6
   const P=(o,k,y)=>[o[0]+n[0]*k*w/2,surface(o[0],o[1])+y,o[1]+n[1]*k*w/2]
   const face=(a,b2,c2,d,m,long)=>{
-   const uv=[[u,v],[u+.35,v],[u+.35,v+long],[u,v+long]],list=[a,b2,c2,d]
-   for(const i of [0,1,2,0,2,3]){hedges.position.push(...list[i]);hedges.normal.push(...m);hedges.uv.push(...uv[i]);hedges.colour.push(.36*c,.55*c,.2*c);hedges.bark.push(0)}
+   const uv=[[u,v],[u+l/LEAF,v],[u+l/LEAF,v+long],[u,v+long]],list=[a,b2,c2,d]
+   for(const i of [0,1,2,0,2,3]){hedges.position.push(...list[i]);hedges.normal.push(...m);hedges.uv.push(...uv[i]);hedges.colour.push(.27*c,.42*c,.15*c);hedges.bark.push(0)}
   }
-  face(P(p,1,0),P(q,1,0),P(q,.86,h),P(p,.86,h),[n[0],.3,n[1]],.14)
-  face(P(q,-1,0),P(p,-1,0),P(p,-.86,h),P(q,-.86,h),[-n[0],.3,-n[1]],.14)
-  face(P(p,.86,h),P(q,.86,h),P(q,-.86,h),P(p,-.86,h),[0,1,0],.12)
+  face(P(p,1,0),P(q,1,0),P(q,.86,h),P(p,.86,h),[n[0],.3,n[1]],h/LEAF)
+  face(P(q,-1,0),P(p,-1,0),P(p,-.86,h),P(q,-.86,h),[-n[0],.3,-n[1]],h/LEAF)
+  face(P(p,.86,h),P(q,.86,h),P(q,-.86,h),P(p,-.86,h),[0,1,0],min(.41,.86*w/LEAF))
  }
  // Low kerb between the brick walk and the planting.
  const rim={position:[],normal:[]}

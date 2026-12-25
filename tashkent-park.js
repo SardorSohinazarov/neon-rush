@@ -175,15 +175,15 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
   }
   }
   for(let i=0;i<cards;i++){
-   const {at,out,size}=shape.card(i/cards,i),o=new T.Vector3(...out).normalize()
+   const {at,out,size,face=out}=shape.card(i/cards,i),light=new T.Vector3(...out).normalize(),o=new T.Vector3(...face).normalize()
    const side=new T.Vector3(-o.z,0,o.x)
    if(side.lengthSq()<.01)side.set(1,0,0)
    side.normalize()
    const up=new T.Vector3().crossVectors(side,o)
    if(up.y<0)up.negate()
    if(!needles){const a=random()*6.28,s=side.clone();side.multiplyScalar(Math.cos(a)).addScaledVector(up,Math.sin(a));up.multiplyScalar(Math.cos(a)).addScaledVector(s,-Math.sin(a))}
-   const n=[o.x*.85,o.y*.85+.3,o.z*.85],shade=.62+.38*Math.max(0,Math.min(1,(at[1]-shape.low)/(shape.high-shape.low)))
-   const u0=needles?.505:.005,p=(a,b)=>new T.Vector3(...at).addScaledVector(side,a*size).addScaledVector(up,b*size).toArray()
+   const n=[light.x*.85,light.y*.85+.3,light.z*.85],shade=.62+.38*Math.max(0,Math.min(1,(at[1]-shape.low)/(shape.high-shape.low)))
+   const u0=needles?.505:.005,p=(a,b)=>new T.Vector3(...at).addScaledVector(side,a*size).addScaledVector(up,b*size).addScaledVector(o,needles||a===b?0:-.5*size).toArray()
    for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])put(p(a,b),n,u0+(a+1)*.245,.505+(b+1)*.245,shade)
   }
   const geometry=new T.BufferGeometry()
@@ -199,7 +199,7 @@ function buildTashkentPark({T,scene,kit,buildings,surface,small=false}){
  const crown=size=>({y:.62,low:.42,high:1,card(t,i){
   const [x,y,z,r]=masses[i%masses.length],n=Math.floor(i/masses.length),v=.95-1.75*((n*.618+.31*(i%masses.length))%1),a=i*2.39996,q=Math.sqrt(Math.max(0,1-v*v)),o=[q*Math.cos(a),v,q*Math.sin(a)]
   const p=[x+o[0]*r*.85,y+v*r*.8,z+o[2]*r*.85]
-  return {at:p,out:[p[0]*2.2+o[0]*.5+(random()-.5)*.35,(p[1]-.6)*2.2+v*.5,p[2]*2.2+o[2]*.5+(random()-.5)*.35],size:size*(.8+random()*.4)}
+  return {at:p,face:o.map((c,j)=>c*1.7+[p[0],p[1]-.6,p[2]][j]*2.2),out:[p[0]*2.2+o[0]*.5+(random()-.5)*.35,(p[1]-.6)*2.2+v*.5,p[2]*2.2+o[2]*.5+(random()-.5)*.35],size:size*(.8+random()*.4)}
  }})
  const cone=(low,r,size)=>({y:.45,low,high:1,card(t,i){
   const y=low+t*(.93-low),a=i*2.39996,w=r*(1-(y-low)/(1-low))
