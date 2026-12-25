@@ -7,11 +7,11 @@ Neon Rush o'yinining asosiy xaritasi Toshkent City'ni (eski Codex xaritasi o'chi
 ## Kim nima qiladi
 | Ish | Fayllar |
 |---|---|
-| Tayyor: Nest One, Hilton, Bomi, SQB, Asaka, Aloqa, park, planetariy | `tashkent-nest.js`, `tashkent-hilton.js`, `tashkent-towers.js`, `tashkent-banks.js`, `tashkent-park.js`, `tashkent-planetarium.js` |
+| Tayyor: Nest One, Hilton, Bomi, SQB, Asaka, Aloqa, park, planetariy, opera, Xalqlar do'stligi saroyi, teleminora, Central Plaza, Park in Mall, Agrobank, Park Inn | `tashkent-nest.js`, `tashkent-hilton.js`, `tashkent-towers.js`, `tashkent-banks.js`, `tashkent-park.js`, `tashkent-planetarium.js`, `tashkent-opera.js`, `tashkent-saroy.js`, `tashkent-tvtower.js`, `tashkent-plaza.js` |
 | Mall chati: Tashkent City Mall va ko'chalar ko'rinishi (ishlayapti) | `tashkent-mall.js`, `tashkent-streets.js` |
 | Traffic chati: mashinalar, odamlar, tungi yoritish (ishlayapti) | o'zi ochgan fayllar |
-| 1-chat: opera teatri, Xalqlar do'stligi saroyi, konservatoriya | `tashkent-opera.js`, `tashkent-palace.js`, `tashkent-conservatory.js` |
-| 2-chat: teleminora, Olimpiya qo'mitasi, Yoshlar teatri, Navoiy haykali | `tashkent-tvtower.js`, `tashkent-olympic.js`, `tashkent-youth-theatre.js`, `tashkent-navoi.js` |
+| 1-chat: konservatoriya | `tashkent-conservatory.js` |
+| 2-chat: Olimpiya qo'mitasi, Yoshlar teatri, Navoiy haykali | `tashkent-olympic.js`, `tashkent-youth-theatre.js`, `tashkent-navoi.js` |
 | 3-chat: oddiy binolar | `tashkent-blocks.js` |
 
 ## Fayllar bilan ishlash

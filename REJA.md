@@ -12,22 +12,21 @@ Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](P
 - [x] Planetariy
 - [x] Xalqlar do'stligi saroyi va metro kirishi
 - [x] Navoiy ko'chasi: daraxtlar, svetoforlar, belgilar, bekatlar
+- [x] Alisher Navoiy opera teatri: `tashkent-opera.js`. Old tomoni surat va videoga solishtirilgan
+- [x] Eski teleminora: `tashkent-tvtower.js`. Uchi suratlardan 204 m chiqdi
+- [x] Central Plaza, Park in Mall, yonidagi Agrobank va Park Inn minoralari: `tashkent-plaza.js`
 - [x] Toshkent City yagona va asosiy xarita, kirish kadri shu xaritada
 
 ## Qurilyapti
-- [ ] Alisher Navoiy opera teatri: xaritaga qo'shilgan, hali yakunlanmagan: `tashkent-opera.js`
-- [ ] Furqat, Islom Karimov va Olmazor ko'chalarining ko'rinishi: `tashkent-streets.js`
-- [ ] Oddiy binolar: Navoiy bo'yidagi birinchi qator bor, qolgan ko'chalar qoldi: `tashkent-blocks.js`
-- [ ] Mashinalar, odamlar va tungi yoritish
+- [ ] Furqat, Islom Karimov va Olmazor ko'chalarining ko'rinishi: `tashkent-streets.js`. Kod hozir faqat Navoiyga moslangan (`ready`, `trees`), shimoldan janubga ketadigan Furqat va Olmazor uchun avval umumlashtirish kerak
+- [ ] Oddiy binolar: Navoiy bo'yidagi birinchi qator bor, qolgan ko'chalar qoldi: `tashkent-blocks.js`. Old tomon faqat shimol yoki janubga qaraydi deb hisoblangan, buni ham umumlashtirish kerak
+- [ ] Mashinalar, odamlar va tungi yoritish: loyihada hali kodi yo'q
 
 ## Navbatda
 ### 1. Chizilmagan joylar, muhimligi bo'yicha
-2026-12-24 kuni xaritadan hisoblangan: 140 ga yaqin bino konturi hali bo'sh. Qavs ichida x, z.
+2026-12-24 kuni xaritadan hisoblangan: 140 ga yaqin bino konturi bo'sh edi, shundan keyin teleminora, Central Plaza va Park in Mall qurildi. Qavs ichida x, z.
 
 **A. Eng kerakli**
-- [x] Eski teleminora: `tashkent-tvtower.js`. Uchi suratlardan 204 m chiqdi.
-- [x] Central Plaza: `tashkent-plaza.js`
-- [x] Park in Mall (nomsiz bino shu ekan), yonidagi Agrobank va Park Inn minoralari: `tashkent-plaza.js`
 - [ ] MB City turar joylari: Furqat bo'yidagi uchta uzun hovlili korpus (-389, 254), (-370, 73), (-354, -117). Neoklassik uslub, 7-8 qavat, pastda do'konlar, orasida ikki ravoqli darvozalar
 - [ ] MB City'ning park tomondagi to'rtta kichik hovlili korpusi va Holiday Inn: OSM'da konturi yo'q, sun'iy yo'ldosh suratidan olinadi
 - [ ] O'zbekiston davlat konservatoriyasi (610, 274), 10 500 m²: `tashkent-conservatory.js`
@@ -53,7 +52,8 @@ Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](P
 ### 2. Haydash hissi
 - [ ] Shahar ovozi: boshqa mashinalar, favvora, tunnel ichidagi aks-sado
 - [ ] Yo'l notekisliklari: choklar, lyuklar, yamoqlar; ruldagi va kuzovdagi titrash
-- [ ] Salondan ko'rinish: ko'zgular, oynadagi aks, kamera harakati
+- [x] Ko'zgular va kamera harakati
+- [ ] Salondan ko'rinish: oynadagi aks
 
 ### 3. Tezlik
 - [ ] Ko'cha daraxtlarini uzoqda soddalashtirish: bitta chinor hozir uzoqda ham 812 uchburchak
@@ -67,6 +67,7 @@ Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](P
 
 ## Taxminiy joylar
 Aniq manba topilsa tuzatiladi.
+- Opera: orqa tomoni, soyabon va yon arkalarning aniq chiqishi, favvora otilishi, gul va butalar turi
 - Yer osti yo'llarining chuqurligi (6,6 m)
 - Planetariyning shimoliy tomoni: surati topilmadi
 - Parkdagi alohida daraxtlar, skameykalar va "Tashkent City" yozuvining aniq joyi
