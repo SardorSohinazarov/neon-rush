@@ -615,7 +615,8 @@ function buildTashkentBlocks({T,kit,buildings,surface}){
   }},
   roof:{bay:20,w:20,h:20,paint:()=>p=>{
    p.wall(0,0,20,20,'#8f8f8c')
-   for(let i=0;i<14;i++)p.wall(p.random()*17,p.random()*17,1+p.random()*3,1+p.random()*3,p.random()<.5?'#9a9a96':'#83837f')
+   for(let i=0;i<10;i++){const c=139+p.random()*9|0;p.wall(i*2,0,2,20,'rgb('+c+','+c+','+(c+1)+')');p.wall(i*2,0,.07,20,'#7c7c79');p.wall(i*2,p.random()*20,2,.07,'#81817d')}
+   for(let i=0;i<26;i++)p.wall(p.random()*18,p.random()*18,.6+p.random()*2.6,.5+p.random()*2,'rgba('+(p.random()<.5?'255,250,240':'30,28,26')+',.05)')
   }}
  }
  const signs=[

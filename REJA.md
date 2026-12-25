@@ -2,7 +2,7 @@
 
 Maqsad: Toshkent City'ni haqiqiysiga o'xshatib, 1:1 o'lchamda qurish. Eng muhimi haqiqiylik va haydash hissi, o'yin rejimlari keyin.
 
-Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](PROMPT-toshkent-city.md). Holat 2026-12-24 kuni yozilgan.
+Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](PROMPT-toshkent-city.md). Holat 2026-12-25 kuni kod bilan solishtirilgan.
 
 ## Tayyor
 - [x] Yo'llar, yer balandligi, Furqat ko'chasidagi yer osti yo'llari
@@ -15,55 +15,61 @@ Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](P
 - [x] Alisher Navoiy opera teatri: `tashkent-opera.js`. Old tomoni surat va videoga solishtirilgan
 - [x] Eski teleminora: `tashkent-tvtower.js`. Uchi suratlardan 204 m chiqdi
 - [x] Central Plaza, Park in Mall, yonidagi Agrobank va Park Inn minoralari: `tashkent-plaza.js`
+- [x] Ko'cha bo'yidagi oddiy binolar: Navoiy, Furqat, Islom Karimov, Olmazor, Zargar va Xadra; MB City korpuslari, Holiday Inn, Nest One ofisi, Uzbekfilm, Iqtisodiyot universiteti, teleradiokompaniya: `tashkent-blocks.js`
+- [x] Salondagi ko'zgular va kamera harakati
 - [x] Toshkent City yagona va asosiy xarita, kirish kadri shu xaritada
 
-## Qurilyapti
-- [ ] Furqat, Islom Karimov va Olmazor ko'chalarining ko'rinishi: `tashkent-streets.js`. Kod hozir faqat Navoiyga moslangan (`ready`, `trees`), shimoldan janubga ketadigan Furqat va Olmazor uchun avval umumlashtirish kerak
-- [ ] Oddiy binolar: Navoiy bo'yidagi birinchi qator bor, qolgan ko'chalar qoldi: `tashkent-blocks.js`. Old tomon faqat shimol yoki janubga qaraydi deb hisoblangan, buni ham umumlashtirish kerak
-- [ ] Mashinalar, odamlar va tungi yoritish: loyihada hali kodi yo'q
+## Ishlar
+Har ish alohida chatda bajariladi. Bir bosqichdagi ishlar bir-birining asosiy fayliga tegmaydi, shuning uchun birga ketaveradi. Keyingi bosqich oldingisi tugab, commit qilingach boshlanadi. Qavs ichida x, z.
 
-## Navbatda
-### 1. Chizilmagan joylar, muhimligi bo'yicha
-2026-12-24 kuni xaritadan hisoblangan: 140 ga yaqin bino konturi bo'sh edi, shundan keyin teleminora, Central Plaza va Park in Mall qurildi. Qavs ichida x, z.
+### 1-bosqich: hozir, birga
+**1-ish. Asosiy ko'chalarni bezash.** Fayl: `tashkent-streets.js`
+- [ ] Kodni istalgan yo'nalishdagi ko'chaga moslash: hozir `ready` va `trees` faqat Navoiy chizig'iga (`z=at+slope*x`) bog'langan. Navoiy ko'rinishi o'zgarmasin
+- [ ] Furqat: daraxtlar, svetoforlar, belgilar, bekatlar, chiqindi qutilari. Tunnel ichiga va uning devoriga narsa tushmasin
+- [ ] Islom Karimov, keyin Olmazor (Botir Zokirov)
+- Har ko'chadan keyin to'xtab hisobot berish. Svetofor va bekatlar joyi OSM'dan, daraxtlar havodan olingan suratdan
 
-**A. Eng kerakli**
-- [ ] MB City turar joylari: Furqat bo'yidagi uchta uzun hovlili korpus (-389, 254), (-370, 73), (-354, -117). Neoklassik uslub, 7-8 qavat, pastda do'konlar, orasida ikki ravoqli darvozalar
-- [ ] MB City'ning park tomondagi to'rtta kichik hovlili korpusi va Holiday Inn: OSM'da konturi yo'q, sun'iy yo'ldosh suratidan olinadi
-- [ ] O'zbekiston davlat konservatoriyasi (610, 274), 10 500 m²: `tashkent-conservatory.js`
+**2-ish. Konservatoriya.** Fayl: `tashkent-conservatory.js`
+- [ ] O'zbekiston davlat konservatoriyasi (610, 274), konturi `tashkentData.buildings[13]`
 
-**B. Kerakli**
-- [ ] Milliy olimpiya qo'mitasi (616, 24): `tashkent-olympic.js`
-- [ ] Yoshlar teatri (648, -344): `tashkent-youth-theatre.js`
-- [ ] Milliy teleradiokompaniya (590, 486), 9 200 m²
-- [ ] Alisher Navoiy haykali (657, -434): `tashkent-navoi.js`. Joyini OSM'dan tekshirish kerak.
-- [ ] Zargar ko'chasi bo'yidagi 10 ta bino
-- [ ] Ichki ko'chalarni bezash: daraxt, belgi, to'xtash joylari
+**3-ish. Kichik mashhur joylar.** Fayllar: `tashkent-olympic.js`, `tashkent-youth-theatre.js`, `tashkent-navoi.js`
+- [ ] Milliy olimpiya qo'mitasi (616, 24), konturi `buildings[59]`
+- [ ] Yoshlar teatri (648, -344), konturi `buildings[50]`
+- [ ] Alisher Navoiy haykali (657, -434): konturi yo'q, joyini avval OSM'dan tekshirish kerak
 
-**C. Keyinroq**
-- [ ] Navoiy ortidagi ichki kvartal binolari (z -330 dan -370 gacha)
-- [ ] Nest One ofisi (393, 458), Uzbekfilm (638, -238), Iqtisodiyot universiteti (114, 654)
-- [ ] Abay, Afrosiyob, Uqchi va G'ofurov ko'chalaridagi oddiy binolar
+**4-ish. Boshqa mashinalar.** Fayl: `tashkent-traffic.js`
+- [ ] Mashinalar asosiy yo'llarda `roads` chiziqlari bo'ylab o'z tomonida yuradi, bir-biriga va o'yinchiga urilmay sekinlashadi, svetoforda to'xtaydi
+- [ ] Yer osti yo'lida to'g'ri balandlikda yuradi, xarita chetida ko'zga tashlanmay yo'qoladi
+- [ ] O'yinchi ursa, to'qnashuv sezilsin. O'yinchi mashinasining fizikasi o'zgarmasin
+- Svetofor joylari `tashkentStreets.signals` dan faqat o'qiladi: 1-ish yangi svetofor qo'shsa, o'zi ishlab ketsin
 
-**D. Ahamiyatsiz, oddiy quti shakli ham yetadi**
-- [ ] Furqatning g'arbidagi Qoratosh va Yalonkor mahallalari
-- [ ] Xarita chetidagi binolar: Turon bank, Uztelecom, poliklinika, BTS Express
-- [ ] Hovlilardagi mayda uylar
+### 2-bosqich: 1-bosqich tugagach
+**5-ish. Tungi yoritish.** Fayl: `tashkent-night.js`
+- [ ] Tun rejimi: osmon, ko'cha chiroqlari, derazalar, o'yinchi va boshqa mashinalar faralari. Kunduzgi ko'rinish o'zgarmasin
+- Har chiroqqa alohida `PointLight` qo'yilmaydi, bu juda sekin
 
-### 2. Haydash hissi
+**6-ish. Ovoz va yo'l hissi.** Fayllar: `tashkent-feel.js`, `game.js`
 - [ ] Shahar ovozi: boshqa mashinalar, favvora, tunnel ichidagi aks-sado
-- [ ] Yo'l notekisliklari: choklar, lyuklar, yamoqlar; ruldagi va kuzovdagi titrash
-- [x] Ko'zgular va kamera harakati
-- [ ] Salondan ko'rinish: oynadagi aks
+- [ ] Yo'l choklari, lyuklar va yamoqlar, ularga mos ruldagi va kuzovdagi titrash
+- [ ] Salonda oynadagi aks
+- `vehicle.js` faqat boshqa yo'li bo'lmasa o'zgartiriladi
 
-### 3. Tezlik
-- [ ] Ko'cha daraxtlarini uzoqda soddalashtirish: bitta chinor hozir uzoqda ham 812 uchburchak
-- [ ] Hamma ish qo'shilgach tezlikni qayta o'lchash. Maqsad: Intel Iris Xe, 1280x720 da 60 fps (kadr 16,7 ms dan oshmasin)
-- [ ] Telefonda tekshirish
+**7-ish. Odamlar.** Fayl: `tashkent-people.js`
+- [ ] Yo'laklarda va bekatlarda yuradigan odamlar. Ular yo'lga faqat piyodalar o'tish joyida chiqadi
 
-### 4. Yakuniy yig'ish
-- [ ] Binolar bir-biriga va yo'llarga tushib qolmaganini, to'qnashuvlarni butun xarita bo'yicha tekshirish
-- [ ] Eskirgan matn va kodni tozalash, README'ni yangilash
-- [ ] `tashkent-map` branchini `main` ga qo'shish
+**8-ish. Ichki ko'chalar va qolgan binolar.** Fayllar: `tashkent-streets.js`, `tashkent-blocks.js`
+- [ ] Zargar, Xadra, Yangi Toshkent va Uqchi: daraxt, belgi, to'xtash joylari
+- [ ] Abay, Afrosiyob, Uqchi va G'ofurov ko'chalari bo'yidagi oddiy binolar
+- [ ] Xarita chetidagi binolar, g'arbdagi mahallalar va hovlilardagi uylar: oddiy quti shakli yetadi
+
+### 3-bosqich: oxirida, bitta chat
+**9-ish. Yakuniy yig'ish.** Hamma fayl; boshqa chatlar to'xtagan bo'lishi kerak
+- [ ] Binolar bir-biriga va yo'llarga tushib qolmaganini, devorlarni butun xarita bo'yicha tekshirish
+- [ ] Ko'cha daraxtlarini uzoqda soddalashtirish: bitta chinor uzoqda ham 812 uchburchak
+- [ ] Tezlikni qayta o'lchash. Maqsad: Intel Iris Xe, 1280x720 da 60 fps (kadr 16,7 ms dan oshmasin)
+- [ ] Telefonda tekshirish: foydalanuvchi sinaydi
+- [ ] Eskirgan matn va kodni tozalash. README'dagi "qolgan joylar" ro'yxati eskirgan, uni shu fayl bo'yicha to'g'rilash
+- [ ] Foydalanuvchi ruxsat bersa, `tashkent-map` branchini `main` ga qo'shish
 
 ## Taxminiy joylar
 Aniq manba topilsa tuzatiladi.

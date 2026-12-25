@@ -17,6 +17,8 @@ Telefonda saytni ochib, telefonni yoniga burang. Chapdagi strelkalar rulni boshq
 
 O‘yin salon ichidan boshlanadi. Atrofga qarash yoki tashqi kamerada mashinani aylantirib ko‘rish uchun sichqoncha bilan sudrang.
 
+Xaritani tekshirish uchun: o‘yin shu kompyuterda ochilganda (`index.html` fayli yoki `localhost`) V tugmasi shaharni yuqoridan ko‘rsatadi. Nashr qilingan saytda bu imkoniyat yo‘q. Kodi `local-view.js` da.
+
 Three.js r160 va cannon-es 0.20.0 kutubxonalari loyiha bilan birga tarqatiladi. Litsenziyalar three-LICENSE.txt va cannon-LICENSE.txt fayllarida.
 
 ## Koenigsegg Agera RS (archived exterior)

@@ -73,7 +73,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
     const normal=new Float32Array(position.length)
     for(let i=1;i<normal.length;i+=3)normal[i]=1
     // Heavy layers are cut into cells; light ones stay in one piece.
-    tashkentCells(T,scene,{position:[position,3],normal:[normal,3],uv:[uv,2]},new T.MeshLambertMaterial({map,color,depthWrite:solid,polygonOffset:solid,polygonOffsetFactor:2,polygonOffsetUnits:8}),
+    tashkentCells(T,scene,{position:[position,3],normal:[normal,3],uv:[uv,2]},tashkentGround.look(new T.MeshLambertMaterial({map,color,depthWrite:solid,polygonOffset:solid,polygonOffsetFactor:2,polygonOffsetUnits:8}),map===grass?solid?'soil':'lawn':'hard'),
      {cell:position.length>270000?440:1320,...cells,order:order++,receiveShadow:true})
    }
   }
@@ -211,7 +211,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
   scene.add(mesh)
   buildings.push(...terrain.solids)
  }
- const lawn=layer(grass,4,0x5f8a42)
+ const lawn=layer(grass,4,0x7b9152)
  parks.forEach(p=>lawn.polygon(p))
  lawn.done()
  const lake=layer(null,8,0x3f7f93)
@@ -298,7 +298,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  kerbs.setAttribute('position',new T.Float32BufferAttribute(kerb,3))
  kerbs.computeVertexNormals()
  // Outward faces on either side of the street, so light them from both sides.
- tashkentCells(T,scene,{position:[kerb,3],normal:[kerbs.attributes.normal.array,3]},new T.MeshLambertMaterial({color:0xc4c0b8,side:T.DoubleSide}),{cell:165,far:240})
+ tashkentCells(T,scene,{position:[kerb,3],normal:[kerbs.attributes.normal.array,3]},tashkentGround.look(new T.MeshLambertMaterial({color:0xc4c0b8,side:T.DoubleSide}),'hard'),{cell:165,far:240})
 
  // Street lamps give a sense of speed and are solid.
  const lamps=[]
@@ -329,12 +329,18 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
 
  // Detailed buildings, sharing one facade texture.
  const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
- for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn])build({T,kit,buildings,surface})
+ for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
  const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
  kit.finish()
+ buildTashkentTraffic({T,scene,terrain,buildings})
  // Red and white barriers close the streets at the edge of the map.
  for(let i=0,x=x0;x<x1;x+=5,i++)for(const z of [z0,z1])block(x+2.5,surface(x+2.5,z)+.45,z,5,1.1,.5,i%2?0xc23a35:0xe3dfd6)
- for(let i=0,z=z0;z<z1;z+=5,i++)for(const x of [x0,x1])block(x,surface(x,z+2.5)+.45,z+2.5,.5,1.1,5,i%2?0xc23a35:0xe3dfd6)
+ for(let i=0,z=z0;z<z1;z+=5,i++)for(let x of [x0,x1]){
+  // At the Navoiy monument it stands back, and the stairs of the theatre are left free.
+  if(x===x1&&z>-393&&z<-367)continue
+  if(x===x1&&z>-451&&z<-395)x+=8
+  block(x,surface(x,z+2.5)+.45,z+2.5,.5,1.1,5,i%2?0xc23a35:0xe3dfd6)
+ }
 
  // Small north-up map with the car's position.
  const size=2*bounds.x1,hud=document.createElement('div'),mini=document.createElement('canvas')
