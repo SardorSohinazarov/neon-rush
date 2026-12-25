@@ -171,10 +171,14 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
   return false
  }
  soil.on((x,z)=>surface(x,z)-.05)
- for(let i=1;i<lines.length;i++)for(let j=1;j<lines.length;j++){
-  const [a,b,c,d]=[lines[i-1],lines[i],lines[j-1],lines[j]]
+ // The bowl of the stadium lies below the ground, which is left out there and closed around it.
+ const [left,right,top,bottom]=tashkentStadium.box,across=[...lines,left,right].sort((a,b)=>a-b),along=[...lines,top,bottom].sort((a,b)=>a-b)
+ for(let i=1;i<across.length;i++)for(let j=1;j<along.length;j++){
+  const [a,b,c,d]=[across[i-1],across[i],along[j-1],along[j]]
+  if(a>=left&&b<=right&&c>=top&&d<=bottom)continue
   if(!ramp((a+b)/2,(c+d)/2))soil.quad([a,c],[b,c],[b,d],[a,d])
  }
+ tashkentStadium.ground(soil)
  // A strip along an underpass between two offsets from its centre line.
  function strip(target,c,from,to,a,b){
   for(let s=from;s<to;s+=4){
@@ -345,7 +349,7 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
 
  // Detailed buildings, sharing one facade texture.
  const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
- for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
+ for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentUTower,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
  tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,small:typeof touchDevice!=='undefined'&&touchDevice})
  const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
  kit.finish()

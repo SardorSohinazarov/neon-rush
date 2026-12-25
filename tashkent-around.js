@@ -1,6 +1,6 @@
 // The real city around the Toshkent City map, seen but never driven through: plain bodies on surveyed
 // outlines, the streets going on, water, greens, trees. It all sinks into haze away from the map.
-// Outlines © OpenStreetMap contributors (ODbL); see build-around.cjs for the heights. Wall and roof
+// Outlines © OpenStreetMap contributors and Microsoft building footprints (both ODbL); see build-around.cjs for the heights. Wall and roof
 // colours, windows and single trees are guesses.
 const tashkentAroundShape=q=>Array.from({length:q.length/2},(_,i)=>[q[2*i]/2,q[2*i+1]/2])
 
@@ -19,6 +19,7 @@ function paintTashkentAround({layer,asphalt,grass}){
   else{const p=shape(q);for(let i=1;i<p.length;i++)if([p[i-1],p[i]].every(a=>Math.max(Math.abs(a[0]),Math.abs(a[1]))>662))lake.ribbon([p[i-1],p[i]].map(a=>[...a,9]))}
  }
  lake.done()
+ tashkentStadium.paint(layer,asphalt)
  // The streets go over the rounded ends of those inside the map, so this part is painted later.
  return ()=>{
   const tar=layer(asphalt,6,0x87888c)
@@ -63,10 +64,11 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
   if(inside(park,x,z)||apart.some(([a,b,r])=>hypot(a-x,b-z)<r))return true
   return walls.some(b=>inside(p,b.x,b.z)||hypot(b.x-x,b.z-z)<min(b.w??22,b.d??22)/2||p.some((q,i)=>{const r=p[(i+1)%p.length];return hypot((q[0]+r[0])/2-b.x,(q[1]+r[1])/2-b.z)<2.5}))
  }
- const built=[],added=[]
+ const built=[],added=[],others=[]
  for(const [tall,kind,touches,q] of tashkentAround.buildings){
   let p=shape(q)
-  if(modelled(p))continue
+  if(tashkentStadium.stands(p))continue
+  if(modelled(p)){others.push(p);continue}
   const area=p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1]},0)/2
   if(area<0)p.reverse()
   const h=tall/10,levels=p.map(a=>surface(...a)),low=min(...levels)-.4,top=(min(...levels)+max(...levels))/2+h
@@ -101,6 +103,7 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  }
  const material=tashkentGround.haze(new T.MeshLambertMaterial({map,vertexColors:true}))
  material.userData.shades=true
+ tashkentStadium.build({T,scene,surface})
  const root=new T.Group()
  root.name='City around'
  tashkentCells(T,root,{position:[data.position,3],normal:[data.normal,3],uv:[data.uv,2],color:[data.color,3]},material,{cell:440})
@@ -111,8 +114,9 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  d.setTransform(scale,0,0,scale,n/2,n/2);d.lineJoin=d.lineCap='round';d.strokeStyle=d.fillStyle='#fff'
  const trace=(p,close)=>{d.beginPath();for(const q of p)d.lineTo(q[0],q[1]);if(close)d.closePath()}
  d.lineWidth=7
- for(const p of built){trace(p,true);d.fill();d.stroke()}
+ for(const p of [...built,...others,...tashkentStadium.taken]){trace(p,true);d.fill();d.stroke()}
  for(const [w,,q] of tashkentAround.roads){d.lineWidth=w+4;trace(shape(q));d.stroke()}
+ for(const [w,p] of tashkentStadium.lanes){d.lineWidth=w+4;trace(p);d.stroke()}
  for(const [line,q] of tashkentAround.water){d.lineWidth=line?14:4;trace(shape(q),!line);if(!line)d.fill();d.stroke()}
  const taken=d.getImageData(0,0,n,n).data,spots=[]
  const plant=(x,z,h)=>{
