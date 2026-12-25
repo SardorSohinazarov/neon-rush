@@ -53,7 +53,7 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
  const map=new T.CanvasTexture(c)
  map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const WALLS=[[0xb9ab96,0xa99a86,0xc2b7a6,0xb3a08b,0x9f978c],[0xbdb5a8,0xaaa59c,0xb8a992,0xc4bdb0,0xa79a8c],[0xb7b3ab,0xa8a9a8,0xc0b49f,0x9da3a8]]
- const ROOFS=[[0x7c6458,0x6f706f,0x8b8a86,0x7a5146,0x62686c],[0x77787a,0x84827d,0x6d6e70],[0x808284,0x8c8983,0x727578]]
+ const ROOFS=[[0xb3aa9c,0x9d9a93,0xc2bdb2,0x8a6256,0x98a2a8,0xaaa294],[0xc4c0b6,0xb0aca3,0xa19d95,0xcfccc4],[0xcdcac3,0xb4b8ba,0x8d9aa5,0xc2b9aa,0x8d6d60,0xa8a59e]]
  const data={position:[],normal:[],uv:[],color:[]},tone=new T.Color()
  const put=(points,n,uv,k=1)=>points.forEach((p,i)=>{data.position.push(...p);data.normal.push(...n);data.uv.push(...(uv?uv[i]:[0,0]));data.color.push(tone.r*k,tone.g*k,tone.b*k)})
  // Buildings inside the map that are modelled in detail elsewhere are known by their walls.
@@ -142,18 +142,18 @@ function buildTashkentAround({T,scene,surface,buildings,small=false}){
   const p=shape(q),span=k=>[min(...p.map(a=>a[k])),max(...p.map(a=>a[k]))],[x0,x1]=span(0),[z0,z1]=span(1)
   for(let x=x0;x<x1;x+=9)for(let z=z0;z<z1;z+=9){const X=x+random()*8,Z=z+random()*8;if(random()<.5*thin&&inside(p,X,Z))plant(X,Z,5+random()*6)}
  }
- for(const p of built)if(random()<.55*thin){const a=p[random()*p.length|0],t=random()*2*PI,r=5+random()*5;plant(a[0]+r*Math.cos(t),a[1]+r*Math.sin(t),4+random()*4.5)}
+ for(const p of built)if(random()<.8*thin){const a=p[random()*p.length|0],t=random()*2*PI,r=5+random()*5;plant(a[0]+r*Math.cos(t),a[1]+r*Math.sin(t),4+random()*4.5)}
  // Open ground: loose groups. The city is full of trees that no map shows.
- for(let x=-R;x<R;x+=15)for(let z=-R;z<R;z+=15){
-  const X=x+random()*14,Z=z+random()*14,group=.5+.5*Math.sin(X*.041+1.7*Math.sin(Z*.029))*Math.sin(Z*.047+1.3*Math.sin(X*.025))
-  if(random()<(.12+.5*group)*thin)plant(X,Z,5+random()*6)
+ for(let x=-R;x<R;x+=12)for(let z=-R;z<R;z+=12){
+  const X=x+random()*11,Z=z+random()*11,group=.5+.5*Math.sin(X*.041+1.7*Math.sin(Z*.029))*Math.sin(Z*.047+1.3*Math.sin(X*.025))
+  if(random()<(.2+.6*group)*thin)plant(X,Z,5+random()*6)
  }
  // Two rough masses of leaves on a stem, 1 m high.
  const parts=[[new T.IcosahedronGeometry(.3,0).scale(1,.95,1).translate(.04,.66,0),1],[new T.IcosahedronGeometry(.22,0).translate(-.13,.55,.12),.8],[new T.CylinderGeometry(.018,.026,.45,3,1,true).toNonIndexed().translate(0,.22,0),0]]
  const tree=new T.BufferGeometry(),t={position:[],normal:[],color:[]}
  for(const [part,k] of parts){const q=part.attributes;for(let i=0;i<q.position.count;i++){const y=q.position.getY(i),s=k*(.62+.6*(y-.35));t.position.push(q.position.getX(i),y,q.position.getZ(i));t.normal.push(q.normal.getX(i),q.normal.getY(i),q.normal.getZ(i));t.color.push(...(k?[s,s,s]:[.55,.35,.5]))}}
  for(const k in t)tree.setAttribute(k,new T.Float32BufferAttribute(t[k],3))
- const leaves=tashkentGround.haze(new T.MeshLambertMaterial({vertexColors:true})),greens=[0x557f33,0x4a7430,0x64893a,0x6f9440,0x3f6a37]
+ const leaves=tashkentGround.haze(new T.MeshLambertMaterial({vertexColors:true})),greens=[0x46672c,0x3c5b28,0x546f35,0x647536,0x35562f]
  leaves.userData.shades=true
  // One group for each side of the map, so those behind the camera are skipped.
  const sectors=new Map(),pose=new T.Object3D()

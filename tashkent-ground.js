@@ -2,7 +2,8 @@
 // the buildings on everything painted on the ground. All of it is worked out once while loading and
 // kept in one picture of the whole city, so a frame pays for one more texture read.
 // Red: sunlight. Green: 0 grass, 1 bare earth. Blue: slow change of tone. Alpha: open sky.
-// Where grass grows between the buildings is a guess from the distance to walks and driveways.
+// Where grass grows between the buildings is a guess from the distance to walks, driveways and walls:
+// on satellite pictures the yards of Tashkent are pale paving and dust, and the green is tree crowns.
 const tashkentGround={
  map:{value:null},wide:{value:null},reach:700,limit:1400,edge:660,
  // Haze that begins outside the map and hides where the surroundings end, whatever the camera height.
@@ -25,9 +26,9 @@ const tashkentGround={
   const paint={
    // Texture detail shifts the border between grass and earth, so it is frayed.
    soil:`float grain=sampledDiffuseColor.r;
- float bare=smoothstep(.3,.92,city.g+(grain-.45)*.7);
- diffuseColor.rgb=mix(mix(vec3(.105,.15,.05),vec3(.175,.185,.075),city.b),mix(vec3(.2,.165,.105),vec3(.265,.225,.15),city.b),bare)*(.55+grain);`,
-   lawn:'diffuseColor.rgb*=mix(vec3(.8,.88,.8),vec3(1.32,1.14,1.1),city.b);',
+ float bare=smoothstep(.2,1.,city.g+(grain-.45)*.7);
+ diffuseColor.rgb=mix(mix(vec3(.062,.082,.034),vec3(.105,.115,.055),city.b),mix(vec3(.185,.162,.128),vec3(.285,.26,.212),city.b),bare)*(.55+grain);`,
+   lawn:'diffuseColor.rgb*=mix(vec3(.56,.68,.56),vec3(1.,.93,.82),city.b);',
    hard:'diffuseColor.rgb*=.86+.28*city.b;'
   }[kind]
   material.onBeforeCompile=s=>{
@@ -60,8 +61,14 @@ const tashkentGround={
   g.scale(512/R,512/R);g.translate(R,R);g.lineCap=g.lineJoin='round'
   const trace=p=>{g.beginPath();for(const q of p)g.lineTo(q[0],q[1])}
   g.strokeStyle='rgba(255,255,255,.13)'
-  for(const [lines,steps] of [[data.roads.filter(r=>r.kind==='service').map(r=>[r.p,r.p[0][2]]),[1,2.4,4,6,8.5]],[data.paths.map(r=>[r.p,r.w]),[.8,1.8,3]],[data.buildings.map(b=>[b.p,0]),[2,4,6.5]]])
+  for(const [lines,steps] of [[data.roads.filter(r=>r.kind==='service').map(r=>[r.p,r.p[0][2]]),[1,2.4,4,6,8.5]],[data.paths.map(r=>[r.p,r.w]),[.8,1.8,3]],[data.buildings.map(b=>[b.p,0]),[2,4,7,11,16]]])
    for(const [p,w] of lines)for(const s of steps){g.lineWidth=w+2*s;trace(p);g.stroke()}
+  // Yards of the quarters around the map.
+  if(typeof tashkentAround!=='undefined')for(const b of tashkentAround.buildings){
+   const p=tashkentAroundShape(b[3])
+   p.push(p[0])
+   for(const s of [3,7,13,21]){g.lineWidth=2*s;trace(p);g.stroke()}
+  }
   const wear=new T.CanvasTexture(canvas)
   wear.flipY=false
   // --- Ground heights.
@@ -125,7 +132,7 @@ void main(){
   open+=1.-smoothstep(1.5,9.,(p.z-textureLod(topDepth,p.xy,0.).r)*ranges.y);
  }
  float slow=cloud(at/70.),fine=cloud(at/11.+40.);
- float bare=.62*slow+.38*fine-.2+.42*textureLod(wear,vAt,0.).r;
+ float bare=.62*slow+.38*fine-.24+.7*textureLod(wear,vAt,0.).r;
  gl_FragColor=vec4(sun/20.,clamp(bare,0.,1.),clamp((.55*cloud(at/38.+90.)+.45*fine-.5)*1.9+.5,0.,1.),mix(.58,1.,open/20.));
 }`}))
   quad.frustumCulled=false
