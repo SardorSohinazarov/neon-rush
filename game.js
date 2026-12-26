@@ -217,7 +217,7 @@ function block(x,y,z,w,h,d,color){
 Object.assign(garage,{x:260.4,z:122,spawnZ:122})
 const terrain=createTashkentTerrain(limit),elevation=terrain.elevation
 const updateLake=buildLake(T,scene,terrain,buildings,true,limit)
-const {updateCityMap,curbHeight}=buildTashkent({T,scene,block,buildings,renderer,terrain})
+const {updateCityMap,curbHeight,raceMap}=buildTashkent({T,scene,block,buildings,renderer,terrain})
 buildCongressHall(T,scene,buildings,elevation,true)
 tashkentGround.bake({T,renderer,scene,surface:terrain.surface,sun:sunward,small:touchDevice})
 const city=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),parts.length);city.name='Solid blocks'
@@ -577,6 +577,40 @@ const paintMenu=setupPaint(T,car,profile,{
  }
 })
 mapMenu(place,()=>inGarage(x,z))
+const race=setupRace({T,scene,terrain,car:Object.keys(profiles).find(k=>profiles[k]===profile),name:profile.name,map:raceMap,drive:{
+ ready:()=>!introActive&&!cityView?.active,
+ // The car on the grid with a running engine, its springs at rest.
+ place(X,Z,facing){
+  paintMenu.close()
+  closeMaps()
+  if(parked)ignition.onclick()
+  garageCameraProgress=1
+  camera.clearViewOffset()
+  document.querySelector('footer').hidden=true
+  reset(X,Z,facing)
+  const down=[...keys]
+  keys.clear()
+  for(let i=0;i<90;i++)vehicle.step(physicsStep)
+  for(const code of down)keys.add(code)
+  const {chassis}=vehicle
+  chassis.velocity.setZero()
+  chassis.angularVelocity.setZero()
+  chassis.previousPosition.copy(chassis.position)
+  chassis.previousQuaternion.copy(chassis.quaternion)
+  v=lateral=0
+  engine.reset()
+ },
+ beep(pitch,seconds){
+  if(!audio||muted)return
+  const tone=audio.createOscillator(),level=audio.createGain(),t=audio.currentTime
+  tone.frequency.value=pitch
+  level.gain.setValueAtTime(.16,t)
+  level.gain.exponentialRampToValueAtTime(.001,t+seconds)
+  tone.connect(level).connect(audio.destination)
+  tone.start(t)
+  tone.stop(t+seconds)
+ }
+}})
 // Only there when index.html loaded local-view.js, on the developer's own computer.
 const cityView=window.setupCityView?.({T,scene,camera,elevation,limit,car,
  available:()=>!introActive&&!paintMenu.previewing,
@@ -614,6 +648,11 @@ onkeydown=e=>{
  press(e)
 }
 function press(e){
+ if(e.code==='KeyP'){
+  if(!e.repeat)race.start()
+  return
+ }
+ if(e.code==='Escape'&&race.active)return race.quit()
  if(parked){
   if(e.code==="Escape"){paintMenu.close();closeMaps()}
   if(e.code==="KeyG"&&!e.repeat)toggleQuality()
@@ -828,11 +867,14 @@ function frame(){
   requestAnimationFrame(frame)
   return
  }
+ // On the grid the car stands still, but its engine answers to the pedal.
+ if(race.waiting){accumulator=-dt;engine.step(dt,0,held('KeyW','ArrowUp'),false,false,false)}
  accumulator+=dt
  const steps=Math.floor(accumulator/physicsStep)
  const simulated=steps*physicsStep
  for(let i=0;i<steps;i++)vehicle.step(physicsStep)
  accumulator-=simulated
+ race.update(dt,simulated,x,z,vehicle.chassis.velocity.x,vehicle.chassis.velocity.z)
  collisionEffects(dt)
  effects(dt)
  driftLabel.hidden=!drifting
