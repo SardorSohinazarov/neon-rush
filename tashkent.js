@@ -188,7 +188,8 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  const openCut=(x,z)=>{const q=zone(x,z);return !!q&&q.open}
  // Leave the ground out around the open ramps; strips along them close the gap.
  const ramp=(x,z)=>{
-  for(const c of terrain.corridors)for(let s=0;s<=c.portal;s+=5){
+  for(const c of terrain.corridors)for(let s=0;s<=c.length;s+=5){
+   if(!c.open(s))continue
    const p=c.point(s)
    if(Math.abs((x-p.x)*p.dx+(z-p.z)*p.dz)<6&&Math.hypot(x-p.x,z-p.z)<p.half+7.1)return true
   }
@@ -199,15 +200,19 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  const bed=layer(null,1,0x4a4a4b,true,{level:'road'})
  bed.on((x,z)=>surface(x,z)-kerb-.05)
  // The bowl of the stadium lies below the ground, which is left out there and closed around it.
- const [left,right,top,bottom]=tashkentStadium.box,across=[...lines,left,right].sort((a,b)=>a-b),along=[...lines,top,bottom].sort((a,b)=>a-b)
+ const annex=tashkentTunnel.box
+ const [left,right,top,bottom]=tashkentStadium.box,across=[...lines,left,right,annex[0]].sort((a,b)=>a-b),along=[...lines,top,bottom,annex[3]].sort((a,b)=>a-b)
+ function piece(a,b,c,d){
+  if(ramp((a+b)/2,(c+d)/2))return
+  soil.quad([a,c],[b,c],[b,d],[a,d])
+  if(b-a<50&&d-c<50&&near((a+b)/2,(c+d)/2,(s,e,t,r)=>!s.zebra&&s.road.kind!=='service'&&e<r+8))bed.quad([a,c],[b,c],[b,d],[a,d])
+ }
  for(let i=1;i<across.length;i++)for(let j=1;j<along.length;j++){
   const [a,b,c,d]=[across[i-1],across[i],along[j-1],along[j]]
-  if(a>=left&&b<=right&&c>=top&&d<=bottom)continue
-  if(!ramp((a+b)/2,(c+d)/2)){
-   soil.quad([a,c],[b,c],[b,d],[a,d])
-   if(b-a<50&&d-c<50&&near((a+b)/2,(c+d)/2,(s,e,t,r)=>!s.zebra&&s.road.kind!=='service'&&e<r+8))bed.quad([a,c],[b,c],[b,d],[a,d])
-  }
+  if(a>=left&&b<=right&&c>=top&&d<=bottom||a>=annex[0]&&b<=annex[1]&&c>=annex[2]&&d<=annex[3])continue
+  piece(a,b,c,d)
  }
+ for(let a=annex[0];a<annex[1];a+=10)for(let c=annex[2];c<annex[3];c+=10)piece(a,a+10,c,c+10)
  tashkentStadium.ground(soil)
  // A strip along an underpass between two offsets from its centre line.
  function strip(target,c,from,to,a,b){
@@ -221,6 +226,10 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
   for(const side of [-1,1])strip(soilOrBed,c,-15,c.portal+15,p=>side*p.half,p=>side*(p.half+16))
   strip(soilOrBed,c,-15,0,p=>-p.half,p=>p.half)
   strip(soilOrBed,c,c.portal,c.portal+15,p=>-p.half,p=>p.half)
+  if(!c.climbs)continue
+  for(const side of [-1,1])strip(soilOrBed,c,c.exit-15,c.length+15,p=>side*p.half,p=>side*(p.half+16))
+  strip(soilOrBed,c,c.exit-15,c.exit,p=>-p.half,p=>p.half)
+  strip(soilOrBed,c,c.length,c.length+15,p=>-p.half,p=>p.half)
  }
  soil.done();bed.done()
  // Underpass floor, walls, ceiling, lamps and the closed far end.
@@ -241,13 +250,15 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
    for(let s=0;s<c.length;s+=4){
     const e=Math.min(c.length,s+4),h=c.point(s).half,k=c.point(e).half
     for(const side of [-1,1])face(faces,at(s,side*h,-kerb-.1,true),at(e,side*k,-kerb-.1,true),at(e,side*k,0),at(s,side*h,0))
-    if(e<=c.portal)continue
-    const from=Math.max(s,c.portal)
-    for(let i=0;i<4;i++)face(faces,at(from,-h+h*i/2,-terrain.roof),at(e,-k+k*i/2,-terrain.roof),at(e,-k+k*(i+1)/2,-terrain.roof),at(from,-h+h*(i+1)/2,-terrain.roof))
-    if(s%12===0)for(const o of [-9,9])face(glow,at(from,o-.25,-terrain.roof-.06),at(Math.min(e,from+3),o-.25,-terrain.roof-.06),at(Math.min(e,from+3),o+.25,-terrain.roof-.06),at(from,o+.25,-terrain.roof-.06))
+    if(e<=c.portal||s>=c.exit)continue
+    const from=Math.max(s,c.portal),to=Math.min(e,c.exit)
+    for(let i=0;i<4;i++)face(faces,at(from,-h+h*i/2,-terrain.roof),at(to,-k+k*i/2,-terrain.roof),at(to,-k+k*(i+1)/2,-terrain.roof),at(from,-h+h*(i+1)/2,-terrain.roof))
+    if(s%12===0)for(const o of [-9,9])face(glow,at(from,o-.25,-terrain.roof-.06),at(Math.min(to,from+3),o-.25,-terrain.roof-.06),at(Math.min(to,from+3),o+.25,-terrain.roof-.06),at(from,o+.25,-terrain.roof-.06))
    }
-   const h=c.point(c.portal).half
-   for(let i=0;i<4;i++)face(faces,at(c.portal,-h+h*i/2,-terrain.roof),at(c.portal,-h+h*(i+1)/2,-terrain.roof),at(c.portal,-h+h*(i+1)/2,0),at(c.portal,-h+h*i/2,0))
+   for(const mouth of c.climbs?[c.portal,c.exit]:[c.portal]){
+    const h=c.point(mouth).half
+    for(let i=0;i<4;i++)face(faces,at(mouth,-h+h*i/2,-terrain.roof),at(mouth,-h+h*(i+1)/2,-terrain.roof),at(mouth,-h+h*(i+1)/2,0),at(mouth,-h+h*i/2,0))
+   }
   }
   for(const [list,material] of [[faces,new T.MeshLambertMaterial({color:0xa9a59c,side:T.DoubleSide})],[glow,new T.MeshBasicMaterial({color:0xfff1cf,side:T.DoubleSide})]]){
    const g=new T.BufferGeometry()
@@ -271,15 +282,23 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  const lake=layer(null,8,0x3f7f93)
  water.forEach(p=>lake.polygon(p))
  lake.done()
+ // Large triangles would hang over the wall of the ramp out of the south underpass; strips close the rest.
+ const climb=(x,z)=>{const q=zone(x,z,6);return !!q&&terrain.corridors.some(c=>c.climbs&&c.bit===q.bit&&q.s>c.exit&&q.s<c.length)}
  const walks=layer(paving,2.4,0xb9ab98),streets=roads.filter(r=>r.kind!=='service')
  walks.on(surface,openCut)
  for(const {p,w} of paths)walks.ribbon(p.map(q=>[...q,w]))
  for(const p of tashkentParkPlan().squares)walks.polygon(p)
  for(const r of streets){
   // No pavement down in the underpass.
-  walks.on(surface,(x,z)=>{const q=zone(x,z);return !!q&&(q.open||!!(r.deep&q.bit))})
-  walks.ribbon(r.p,3.2)
+  walks.on(surface,(x,z)=>{const q=zone(x,z);return !!q&&(q.open||!!(r.deep&q.bit))||climb(x,z)})
+  if(!r.walled){walks.ribbon(r.p,3.2);continue}
+  // From this point on it runs close to the wall of the ramp: hardly any pavement on that side.
+  const {from,away}=r.walled,rest=r.p.slice(from)
+  walks.ribbon(r.p.slice(0,from+1),3.2);walks.ribbon(rest,.8)
+  walks.ribbon(rest.map(([x,z,w])=>[x+away[0]*2.4,z+away[1]*2.4,w]),.8)
  }
+ walks.on(surface)
+ for(const c of terrain.corridors)if(c.climbs)for(const side of [-1,1])strip(walks,c,c.exit,c.length,p=>side*p.half,p=>side*(p.half+6))
  walks.done()
  paintTashkentPark({layer,paving})
  // Building outlines only. The buildings themselves come in the next stage.
@@ -342,10 +361,10 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
   if(road.kind==='service')return
   walk(road.p,road.kind==='main'?36:44,(x,z,dx,dz,w)=>{
    const r=w/2+1.1,X=x-dz*r,Z=z+dx*r
-   if(covered(X,Z,id,.7)||X<x0+2||X>x1-2||Z<z0+2||Z>z1-2)return
+   if(covered(X,Z,id,.7)||terrain.outside(X,Z,2))return
    const q=zone(X,Z)
    if(q&&(q.open||road.deep&q.bit))return
-   if(lamps.some(l=>Math.hypot(l.X-X,l.Z-Z)<14))return
+   if(tashkentMetro.near(X,Z,.4)||lamps.some(l=>Math.hypot(l.X-X,l.Z-Z)<14))return
    const y=surface(X,Z)
    const box={x:X,z:Z,y:y+4.5,w:.3,h:9,d:.3}
    lamps.push({X,Z,y,angle:Math.atan2(dx,dz),loose:tashkentLoose.item('lamp',{x:X,y,z:Z,h:9,r:.12},box)})
@@ -367,13 +386,14 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
 
  // Detailed buildings, sharing one facade texture.
  const kit=createBuildingKit({T,scene,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
- for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentStreets,buildTashkentSaroy,buildTashkentUTower,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
+ for(const build of [buildTashkentNest,buildTashkentHilton,buildTashkentBomi,buildTashkentSqb,buildTashkentAsaka,buildTashkentAloqa,buildTashkentPlanetarium,buildTashkentMall,buildTashkentSummit,buildTashkentFairmont,buildTashkentBlocks,buildTashkentMetro,buildTashkentStreets,buildTashkentSaroy,buildTashkentUTower,buildTashkentSaroyMetro,buildTashkentOpera,buildTashkentTvTower,buildTashkentCentralPlaza,buildTashkentParkInMall,buildTashkentAgrobank,buildTashkentParkInn,buildTashkentOlympic,buildTashkentYouthTheatre,buildTashkentNavoi,buildTashkentConservatory])build({T,kit,buildings,surface})
  tashkentGround.around=buildTashkentAround({T,scene,surface,buildings,renderer,small:typeof touchDevice!=='undefined'&&touchDevice})
  const park=buildTashkentPark({T,scene,kit,buildings,surface,small:typeof touchDevice!=='undefined'&&touchDevice})
  kit.finish()
  buildTashkentTraffic({T,scene,terrain,buildings})
- // Red and white barriers close the streets at the edge of the map.
- for(let i=0,x=x0;x<x1;x+=5,i++)for(const z of [z0,z1])block(x+2.5,surface(x+2.5,z)+.45,z,5,1.1,.5,i%2?0xc23a35:0xe3dfd6)
+ tashkentTunnel.build({T,scene,surface,buildings})
+ // Red and white barriers close the streets at the edge of the map, except where Bunyodkor avenue goes on.
+ for(let i=0,x=x0;x<x1;x+=5,i++)for(const z of [z0,z1])if(z<0||x>=-625)block(x+2.5,surface(x+2.5,z)+.45,z,5,1.1,.5,i%2?0xc23a35:0xe3dfd6)
  for(let i=0,z=z0;z<z1;z+=5,i++)for(let x of [x0,x1]){
   // At the Navoiy monument it stands back, and the stairs of the theatre are left free.
   if(x===x1&&z>-393&&z<-367)continue
@@ -381,22 +401,25 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
   block(x,surface(x,z+2.5)+.45,z+2.5,.5,1.1,5,i%2?0xc23a35:0xe3dfd6)
  }
 
- // Small north-up map with the car's position.
- const size=2*bounds.x1,hud=document.createElement('div'),mini=document.createElement('canvas')
- mini.width=mini.height=384
+ // Small north-up map with the car's position. It moves on when the car leaves the square by the avenue.
+ const size=2*bounds.x1,hud=document.createElement('div'),pane=document.createElement('div'),mini=document.createElement('canvas')
+ const west=annex[0],south=annex[3],wide=x1-west,high=south-z0
+ mini.width=Math.round(384*wide/size);mini.height=Math.round(384*high/size)
  const g=mini.getContext('2d')
- g.scale(384/size,384/size);g.translate(-x0,-z0);g.lineCap=g.lineJoin='round'
- g.fillStyle='#1b2836';g.fillRect(x0,z0,size,size)
+ g.scale(384/size,384/size);g.translate(-west,-z0);g.lineCap=g.lineJoin='round'
+ g.fillStyle='#1b2836';g.fillRect(west,z0,wide,high)
  const trace=p=>{g.beginPath();for(const q of p)g.lineTo(q[0],q[1])}
  for(const [shapes,color] of [[parks,'#36845e'],[water,'#3fa0bd']])for(const p of shapes){trace(p);g.fillStyle=color;g.fill()}
  for(const [kind,color] of [['service','#46586a'],['street','#8ea0b0'],['main','#eef3fa']])for(const r of roads)if(r.kind===kind){
   trace(r.p);g.strokeStyle=color;g.lineWidth=r.p[0][2]+(kind==='main'?4:0);g.stroke()
  }
  hud.style.cssText='position:fixed;left:3vw;top:24%;width:clamp(86px,17vh,170px);pointer-events:none;z-index:2'
- mini.style.cssText='display:block;width:100%;border-radius:12px;opacity:.92'
+ pane.style.cssText='position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:12px;opacity:.92'
+ mini.style.cssText='position:absolute;display:block;width:'+100*wide/size+'%'
+ pane.append(mini)
  const arrow=document.createElement('div')
  arrow.style.cssText='position:absolute;width:13px;height:17px;background:#ff4971;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)'
- hud.append(mini,arrow)
+ hud.append(pane,arrow)
  document.body.append(hud)
  // Tyres climb the same kerbs that are drawn: none at crossings, driveways and road ends.
  function curbHeight(x,z,y=Infinity,radius=0){
@@ -422,8 +445,10 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
   // The garage buttons use the same corner of the screen.
   hud.hidden=parked||document.body.classList.contains('painting')||Math.abs(x-garage.x)<11&&Math.abs(z-garage.z)<11
   if(hud.hidden)return
-  arrow.style.left=100*(x-x0)/size+'%'
-  arrow.style.top=100*(z-z0)/size+'%'
+  const left=Math.max(west,Math.min(x0,x-70)),top=Math.min(south-size,Math.max(z0,z+70-size))
+  mini.style.left=100*(west-left)/size+'%';mini.style.top=100*(z0-top)/size+'%'
+  arrow.style.left=100*(x-left)/size+'%'
+  arrow.style.top=100*(z-top)/size+'%'
   arrow.style.transform='translate(-50%,-50%) rotate('+-yaw+'rad)'
  }}
 }

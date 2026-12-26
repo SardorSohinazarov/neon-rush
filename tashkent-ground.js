@@ -12,8 +12,11 @@ const tashkentGround={
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vGround;')
    .replace('#include <project_vertex>','#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvGround=(modelMatrix*q).xz;}')
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vGround;')
+   // The avenue behind the south underpass stays clear as well.
    .replace('#include <fog_fragment>',`#ifdef USE_FOG
- gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(60.,780.,length(max(abs(vGround)-${this.edge}.,0.))));
+ {const vec2 from=vec2(${tashkentTunnel.spine[0].map(v=>v.toFixed(1))}),way=vec2(${tashkentTunnel.spine[1].map((v,i)=>(v-tashkentTunnel.spine[0][i]).toFixed(1))});
+ float beside=length(vGround-from-way*clamp(dot(vGround-from,way)/dot(way,way),0.,1.));
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,min(smoothstep(60.,780.,length(max(abs(vGround)-${this.edge}.,0.))),smoothstep(85.,480.,beside)));}
 #endif
 #include <fog_fragment>`)
  },
@@ -25,9 +28,12 @@ const tashkentGround={
  // kind: soil, lawn or hard (asphalt, paving, kerbs). level: high leaves the streets out, deep the
  // streets in the underpasses, road nothing.
  look(material,kind,level='high'){
+  const [west,east,top]=tashkentTunnel.box,read=([o,k])=>`texture2D(streetMap,(vGround-vec2(${o.map(v=>v.toFixed(5))}))*vec2(${k.map(v=>v.toFixed(9))})).${level==='deep'?'g':'r'}`
   const leave=level==='road'?'':`
- {float away=texture2D(streetMap,vGround/1320.+.5).${level==='deep'?'g':'r'};
- if(max(abs(vGround.x),abs(vGround.y))<659.&&(away-.5)*4.<${tashkentKerb.cut})discard;}`
+ {bool gap=vGround.x<${east}.&&vGround.y>0.;float away=1.;
+ if(gap&&vGround.y>=${top}.){if(vGround.x>${west}.)away=${read(tashkentKerb.frame[1])};}
+ else if(max(abs(vGround.x),abs(vGround.y))<659.||gap&&vGround.x>-660.)away=${read(tashkentKerb.frame[0])};
+ if((away-.5)*4.<${tashkentKerb.cut})discard;}`
   const paint={
    // Texture detail shifts the border between grass and earth, so it is frayed.
    soil:`float grain=sampledDiffuseColor.r;

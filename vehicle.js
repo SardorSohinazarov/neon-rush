@@ -12,18 +12,25 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   if(active)world.addBody(b)
   return b
  }
- let ground
+ let ground,annex
  if(terrain){
-  const field=new C.Heightfield(terrain.data,{elementSize:terrain.step})
+  const layer=(data,x,z)=>{
+  const field=new C.Heightfield(data,{elementSize:terrain.step})
   // Bound all four corners, including cells descending along the diagonal.
   field.getAabbAtIndex=(i,j,box)=>{
-   const {step,data}=terrain,l=data[i],r=data[i+1]
+   const {step}=terrain,l=data[i],r=data[i+1]
    box.lowerBound.set(i*step,j*step,Math.min(l[j],l[j+1],r[j],r[j+1]))
    box.upperBound.set((i+1)*step,(j+1)*step,Math.max(l[j],l[j+1],r[j],r[j+1]))
   }
-  ground=new C.Body({mass:0,position:new V(-limit,0,limit),shape:field})
-  ground.quaternion.setFromEuler(-Math.PI/2,0,0)
-  world.addBody(ground)
+  const body=new C.Body({mass:0,position:new V(x,0,z),shape:field})
+  body.quaternion.setFromEuler(-Math.PI/2,0,0)
+  body.surface=true
+  world.addBody(body)
+  return body
+  }
+  ground=layer(terrain.data,-limit,limit)
+  // The avenue outside the map, behind the south underpass.
+  if(terrain.annex)annex=layer(terrain.annex.data,terrain.annex.x,terrain.annex.z)
  }else ground=fixed(0,-1,0,2*limit+4,2,2*limit+4)
  const wallMaterial=new C.Material()
  // Only obstacles near the car take part in the simulation.
@@ -32,6 +39,8 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
   if(b.angle)body.quaternion.setFromEuler(0,b.angle,0)
   if(b.quaternion)body.quaternion.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w)
   body.material=wallMaterial
+  // Turned after it was made: without this the wheels miss the corners of slabs that lie askew.
+  body.aabbNeedsUpdate=true
   body.surface=b.surface
   return {body,box:b,x:b.x,z:b.z,reach:80+Math.hypot(w,d)/2,active:false,gone:false}
  })
@@ -54,7 +63,9 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
  function hold(box){const o=obstacleOf(box);if(o){o.gone=false;centre.x=Infinity}}
  for(const s of [-1,1]){
   fixed(s*limit,0,0,.5,40,2*limit+1).material=wallMaterial
-  fixed(0,0,s*limit,2*limit+1,40,.5).material=wallMaterial
+  // On the south side Bunyodkor avenue goes on; tashkent-tunnel.js closes what stays shut there.
+  const from=s>0&&terrain?.annex?-600:-limit-.5
+  fixed((from+limit+.5)/2,0,s*limit,limit+.5-from,40,.5).material=wallMaterial
  }
  const mass=profile.mass,height=profile.height,offset=profile.wheelbase*(profile.rearShare-.5)
  const chassis=new C.Body({mass,collisionFilterGroup:2,angularDamping:.22,linearDamping:.001})
@@ -64,6 +75,7 @@ function makeVehicle(profile,curbHeight=()=>0,terrain=null){
  world.addBody(chassis)
  chassis.material=new C.Material()
  ground.material=new C.Material()
+ if(annex)annex.material=ground.material
  world.addContactMaterial(new C.ContactMaterial(chassis.material,ground.material,{friction:.075,restitution:.08}))
  // Low rebound, low friction: the body can slide along a wall without snagging. Stiff, or full
  // throttle would slowly press the car into the wall until the solver throws it out.

@@ -280,7 +280,7 @@ const tashkentLoose=(()=>{
  }
  function carry(o,dt){
   const b=o.body,p=b.position,q=b.quaternion
-  if(p.y<surface(p.x,p.z)-12||max(abs(p.x),abs(p.z))>668){world.removeBody(b);o.body=null;o.down=true;moving.delete(o);move(o,none);return}
+  if(p.y<surface(p.x,p.z)-12||max(abs(p.x),abs(p.z))>668&&!tashkentTunnel.inside(p.x,p.z)){world.removeBody(b);o.body=null;o.down=true;moving.delete(o);move(o,none);return}
   const [X,Y,Z]=o.home
   first.makeRotationFromQuaternion(spin.set(q.x,q.y,q.z,q.w)).setPosition(p.x,p.y,p.z).multiply(shift.makeTranslation(-X,-Y-.5,-Z))
   move(o,first)

@@ -417,7 +417,7 @@ function buildTashkentSaroy({T,kit,buildings,surface}){
   const cone=crown(34,(t,a)=>{const r=.19*(1-t)+.01;return [r*Math.cos(a),.1+t*.86,r*Math.sin(a),Math.cos(a),.35,Math.sin(a)]},.09)
   const round=[],pointed=[],trunks=[],greens=[0x5b7f36,0x4c7431,0x68893d,0x73934a]
   const plant=(kind,x,z,h,y)=>{
-   if(z<edge&&!clear(x,z,1.4))return
+   if(z<edge&&(!clear(x,z,1.4)||tashkentMetro.near(...world(x,z),1.5)))return
    const list=kind?pointed:round,k=h*(.9+random()*.25)
    list.push([x,y-.05,z,random()*6.3,k,h,k,kind?[0x3e6540,0x4a7048][random()*2|0]:greens[random()*4|0]])
    if(!kind)trunks.push([x,y-.1,z,0,h/9,h*.55,h/9])

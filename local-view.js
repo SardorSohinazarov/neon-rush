@@ -32,7 +32,7 @@ body.overview>:not(canvas):not(#overview):not(#credit){visibility:hidden!importa
  const metresPerPixel=()=>2*at.distance*Math.tan(camera.fov*Math.PI/360)/innerHeight
  // Moves the point by metres to the right and forward, as seen on the screen.
  function move(right,forward){
-  const s=Math.sin(at.angle),c=Math.cos(at.angle),edge=limit*1.5
+  const s=Math.sin(at.angle),c=Math.cos(at.angle),edge=limit*1.8
   at.x=clamp(at.x+right*c-forward*s,-edge,edge)
   at.z=clamp(at.z-right*s-forward*c,-edge,edge)
  }

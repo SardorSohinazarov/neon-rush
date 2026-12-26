@@ -11,6 +11,7 @@ Ishlash qoidalari va kim qaysi faylga javob berishi: [PROMPT-toshkent-city.md](P
 - [x] Park: daraxtlar, yo'laklar, ko'priklar, amfiteatr; ko'l va favvora; Kongress-xoll
 - [x] Planetariy
 - [x] Xalqlar do'stligi saroyi va metro kirishi
+- [x] O'zbekiston va Xalqlar do'stligi metro bekatlarining soyabonli kirishlari (tashqi ko'rinishi). Odamlar tushib-chiqishi keyinga qoldirildi
 - [x] Navoiy ko'chasi: daraxtlar, svetoforlar, belgilar, bekatlar
 - [x] Alisher Navoiy opera teatri: `tashkent-opera.js`. Old tomoni surat va videoga solishtirilgan
 - [x] Eski teleminora: `tashkent-tvtower.js`. Uchi suratlardan 204 m chiqdi
