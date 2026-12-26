@@ -102,7 +102,7 @@ function createEngineSound(profile){
   out=node('Gain',{gain:0})
   const limiter=node('DynamicsCompressor',{threshold:-9,knee:8,ratio:8,attack:.002,release:.12})
   cut=node('Gain');cabin=node('BiquadFilter',{type:'lowpass',frequency:14000,Q:.5});boom=node('BiquadFilter',{type:'peaking',frequency:s.cabin.boom[0],Q:1,gain:0});body=node('Gain')
-  cut.connect(cabin).connect(boom).connect(body).connect(out).connect(limiter).connect(audio.destination)
+  cut.connect(cabin).connect(boom).connect(body).connect(out).connect(limiter).connect(audio.out)
   room=node('Gain');wet=node('Gain',{gain:0})
   const seconds=2.1,impulse=audio.createBuffer(2,Math.round(audio.sampleRate*seconds),audio.sampleRate)
   for(let c=0;c<2;c++){

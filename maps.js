@@ -11,40 +11,7 @@ function selectMap(){
  const id=new URL(location.href).searchParams.get('map')
  return Object.hasOwn(maps,id)?maps[id]:Object.values(maps)[0]
 }
-function closeMaps(){
- document.getElementById('maps').hidden=true
- document.getElementById('mapsButton').setAttribute('aria-expanded','false')
-}
-function mapMenu(current,available){
- const find=id=>document.getElementById(id),panel=find('maps'),trigger=find('mapsButton')
- find('mapTitle').textContent=current.title
- find('credit').hidden=!current.data
- for(const [id,m] of Object.entries(maps)){
-  const item=document.createElement('button')
-  item.innerHTML=m.name+'<small>'+m.note+'</small>'
-  item.style.background='linear-gradient(90deg,#100e29cc,#100e2944),linear-gradient('+m.sky.slice(1).map(s=>s[1]).join()+')'
-  item.setAttribute('aria-pressed',String(m===current))
-  item.onclick=()=>{
-   if(!available())return
-   if(m===current)return closeMaps()
-   const url=new URL(location.href)
-   url.searchParams.set('map',id)
-   url.hash=''
-   location.assign(url.href)
-  }
-  find('mapList').append(item)
- }
- // Nothing to choose from while there is one map.
- if(Object.keys(maps).length<2)trigger.style.display='none'
- trigger.onclick=()=>{
-  if(!available())return
-  panel.hidden=false
-  trigger.setAttribute('aria-expanded','true')
-  panel.querySelector('[aria-pressed=true]').focus()
- }
- find('cancelMap').onclick=closeMaps
- // Never leave the list open over another menu or while driving.
- for(const id of ['ignition','carsButton','paintButton'])find(id).addEventListener('click',closeMaps)
- find('pad').addEventListener('pointerdown',closeMaps)
- addEventListener('keydown',()=>{if(!document.body.classList.contains('parked'))closeMaps()})
+function mapTitle(current){
+ document.getElementById('mapTitle').textContent=current.title
+ document.getElementById('credit').hidden=!current.data
 }

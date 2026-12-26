@@ -267,13 +267,18 @@ function updateEngine(dt,t){
  const hole=terrain.zone(x,z),covered=!!hole&&!hole.open&&vehicle.chassis.position.y<terrain.surface(x,z)-3
  engineSound.update(engine,{inside,covered,muted})
 }
+let loudness=1
 function startSound(){
  if(audio){if(audio.state==='suspended')audio.resume();return}
  if(!window.AudioContext)return
  audio=new AudioContext()
+ // Everything that sounds goes through here: the volume of the menu.
+ audio.out=audio.createGain()
+ audio.out.gain.value=loudness
+ audio.out.connect(audio.destination)
  volume=audio.createGain()
  volume.gain.value=0
- volume.connect(audio.destination)
+ volume.connect(audio.out)
  const noise=audio.createBufferSource()
  noise.buffer=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
  crashNoise=noise.buffer
@@ -369,7 +374,7 @@ function crashSound(k){
   filter.frequency.exponentialRampToValueAtTime(bass?65:670,t+duration)
   gain.gain.setValueAtTime((bass?2.6:.62)*k,t)
   gain.gain.exponentialRampToValueAtTime(.0001,t+duration)
-  source.connect(filter).connect(gain).connect(audio.destination)
+  source.connect(filter).connect(gain).connect(audio.out)
   source.start(t,Math.random())
   source.stop(t+duration)
  }
@@ -382,7 +387,7 @@ function rustle(k){
  source.buffer=crashNoise
  filter.type='highpass';filter.frequency.value=2600+1500*Math.random()
  gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(.3*k,t+.02);gain.gain.exponentialRampToValueAtTime(.0001,t+.2)
- source.connect(filter).connect(gain).connect(audio.destination)
+ source.connect(filter).connect(gain).connect(audio.out)
  source.start(t,Math.random());source.stop(t+.22)
 }
 function collisionEffects(dt){
@@ -459,7 +464,7 @@ for(const [side,end] of [[0,-1],[1,0],[0,1],[-1,0]])
  reshape({speed:32,localX:side*profile.dimensions[0]/2,localZ:end*profile.dimensions[2]/2,inX:-side,inZ:-end})
 reset()
 for(const m of panels)for(const a of Object.values(m.geometry.attributes))a.clearUpdateRanges()
-let parked=true,inside=false
+let parked=true,inside=false,paused=false,coasting=false
 engine.rpm=0
 document.body.classList.add('parked')
 const ignition=document.getElementById('ignition')
@@ -476,7 +481,6 @@ ignition.onclick=()=>{
  inside=false
  seat()
  rig.snap=true
- camera.clearViewOffset()
  if(parked){
   vehicle.chassis.velocity.setZero()
   vehicle.chassis.angularVelocity.setZero()
@@ -498,7 +502,7 @@ ignition.onclick=()=>{
  }
 }
 window.addEventListener('focus',()=>{
- if(engineRunning)muted=false
+ if(engineRunning&&!paused)muted=false
 })
 let orbit=0,dragX=null,dragY=0,zoom=0,tilt=0
 function seat(){
@@ -537,12 +541,14 @@ if(introActive){
   requestAnimationFrame(()=>{
    clock.getDelta()
    introReady=true
+   // Straight to the grid: the flight over the city is for the journey.
+   if(menu.mode==='race'){finishIntro();menu.begin();return}
    arrival.classList.add('fly')
    skip.hidden=false
   })
  }
 }
-function flyIn(elapsed,px,py,pz,distance,height,target,left){
+function flyIn(elapsed,px,py,pz,distance,height,target){
  if(introReady)introTime+=elapsed
  if(introTime>=4.5){
   finishIntro()
@@ -556,36 +562,19 @@ function flyIn(elapsed,px,py,pz,distance,height,target,left){
  const radius=lerp(distance+4,175-45*pan,(1-dive)**2)-4*turn
  const altitude=lerp(2.6,185-42*pan,(1-dive)**2)+(height-2.6)*turn
  camera.fov=lerp(64,48,dive)
- camera.setViewOffset(innerWidth,innerHeight,-left*turn/2,0,innerWidth,innerHeight)
+ camera.updateProjectionMatrix()
  camera.position.set(px+radius*Math.sin(angle),py+altitude,pz+radius*Math.cos(angle))
  camera.lookAt(px-110*(1-dive),py+target,pz-30*(1-dive))
 }
 let garageCameraProgress=0
-const garageControls=document.getElementById('garage')
-function inGarage(x,z){
- return Math.abs(x-garage.x)<11 && Math.abs(z-garage.z)<11
-}
-const paintMenu=setupPaint(T,car,profile,{
- available:()=>inGarage(x,z),
- preview(){
-  keys.clear()
-  const wasInside=inside
-  inside=false
-  seat()
-  rig.snap=true
-  return ()=>{camera.clearViewOffset();inside=wasInside;seat();rig.snap=true}
- }
-})
-mapMenu(place,()=>inGarage(x,z))
-const race=setupRace({T,scene,terrain,car:Object.keys(profiles).find(k=>profiles[k]===profile),name:profile.name,map:raceMap,drive:{
+savedPaint(T,car,selectedCar)
+mapTitle(place)
+const race=setupRace({T,scene,terrain,car:selectedCar,name:profile.name,map:raceMap,drive:{
  ready:()=>!introActive&&!cityView?.active,
  // The car on the grid with a running engine, its springs at rest.
  place(X,Z,facing){
-  paintMenu.close()
-  closeMaps()
   if(parked)ignition.onclick()
   garageCameraProgress=1
-  camera.clearViewOffset()
   document.querySelector('footer').hidden=true
   reset(X,Z,facing)
   const down=[...keys]
@@ -606,14 +595,14 @@ const race=setupRace({T,scene,terrain,car:Object.keys(profiles).find(k=>profiles
   tone.frequency.value=pitch
   level.gain.setValueAtTime(.16,t)
   level.gain.exponentialRampToValueAtTime(.001,t+seconds)
-  tone.connect(level).connect(audio.destination)
+  tone.connect(level).connect(audio.out)
   tone.start(t)
   tone.stop(t+seconds)
  }
 }})
 // Only there when index.html loaded local-view.js, on the developer's own computer.
 const cityView=window.setupCityView?.({T,scene,camera,elevation,limit,car,
- available:()=>!introActive&&!paintMenu.previewing,
+ available:()=>!introActive,
  enter(){
   // The drive stands still meanwhile: no held keys, no sound, the car seen from outside.
   window.onblur()
@@ -642,19 +631,30 @@ renderer.domElement.onlostpointercapture=()=>{
  orbit=Math.atan2(Math.sin(orbit),Math.cos(orbit))
 }
 const toggleQuality=qualityMenu(quality,renderer)
+let still=''
+menu.attach({
+ race,quality,
+ ready:()=>!introActive&&!cityView?.active,
+ get running(){return engineRunning},
+ pause(on){
+  if(on===paused)return
+  paused=on
+  if(on){window.onblur();still=renderer.domElement.width+' '+renderer.domElement.height}
+  else if(engineRunning)muted=false
+ },
+ coast(on){if(on===coasting)return;coasting=on;keys.clear();keyboard.clear();fingers.clear()},
+ // From the garage again, the engine as it was.
+ restart(){reset();orbit=tilt=0},
+ volume(value){loudness=value;audio?.out.gain.setTargetAtTime(value,audio.currentTime,.02)}
+})
 const keyboard=new Set(), fingers=new Map()
 onkeydown=e=>{
  keyboard.add(e.code)
  press(e)
 }
 function press(e){
- if(e.code==='KeyP'){
-  if(!e.repeat)race.start()
-  return
- }
- if(e.code==='Escape'&&race.active)return race.quit()
  if(parked){
-  if(e.code==="Escape"){paintMenu.close();closeMaps()}
+  if(['Enter','KeyW','ArrowUp'].includes(e.code)&&!e.repeat&&!introActive)ignition.onclick()
   if(e.code==="KeyG"&&!e.repeat)toggleQuality()
   return
  }
@@ -662,7 +662,6 @@ function press(e){
   if(!e.repeat)reshape(null)
   return
  }
- paintMenu.close()
  document.querySelector('footer').hidden=true
  if(!e.repeat&&e.code==='KeyM')engine.manual=!engine.manual
  if(!e.repeat&&engine.manual&&['KeyQ','KeyE'].includes(e.code))
@@ -670,7 +669,6 @@ function press(e){
  if(e.code==='KeyG'&&!e.repeat)toggleQuality()
  if(e.code==='KeyC'&&!e.repeat){
   garageCameraProgress=1
-  camera.clearViewOffset()
   inside=!inside
   orbit=tilt=0
   seat()
@@ -814,9 +812,20 @@ function followCamera(dt,speed,simulated){
  // Wrap the angular error at +/- pi so crossing north never spins the camera.
  const error=Math.atan2(Math.sin(target-rig.angle),Math.cos(target-rig.angle))
  rig.angle=target-(snap?0:clamp(error*Math.exp(-dt*(6.5-1.7*fast)),-.46,.46))
- return rig.angle+orbit+(paintMenu.previewing?previewAngle:0)
+ return rig.angle+orbit
 }
 function frame(){
+ if(paused){
+  // Nothing moves and nothing sounds. The picture is drawn again only if its size has changed.
+  clock.getDelta()
+  updateLake(audio,false,x,z)
+  const {width,height}=renderer.domElement
+  if(width+' '+height!==still){still=width+' '+height;renderer.render(scene,camera)}
+  requestAnimationFrame(frame)
+  return
+ }
+ // Past the finish, behind the table of results, the car brakes by itself.
+ if(coasting){if(v>1.5)keys.add('KeyS');else{keys.delete('KeyS');keys.add('Space')}}
  updateLake(audio,engineRunning&&!muted,x,z)
  updateCityMap(x,z,yaw,parked)
  const elapsed=clock.getDelta(),dt=Math.min(elapsed,.1)
@@ -833,34 +842,27 @@ function frame(){
   interior.cabinLight.intensity=.22+1.05*Math.min(1,(performance.now()-ignitionTime)/420)
   if(!inside)updateDashboard(Math.hypot(v,lateral),dt)
  }
- if(parked||paintMenu.previewing){
+ if(parked){
   // Show the active vehicle at the start without moving its physics body.
-  const px=paintMenu.previewing?garage.x:x,pz=paintMenu.previewing?garage.spawnZ:z
-  const facing=paintMenu.previewing?0:yaw
-  const floorY=elevation(px,pz)
+  const px=x,pz=z,facing=yaw,floorY=elevation(px,pz)
   car.position.set(px,floorY,pz)
   car.rotation.set(0,facing,0)
   light.position.copy(car.position).addScaledVector(sunward,6)
   light.target.position.copy(car.position)
-  const portrait=innerWidth<=560
-  const menu=document.getElementById(paintMenu.choosing?'picker':paintMenu.previewing?'palette':'choice').getBoundingClientRect()
-  const left=portrait||paintMenu.previewing&&!paintMenu.choosing?0:menu.right
-  const bottom=paintMenu.choosing? (portrait?innerHeight-menu.top:0) : (paintMenu.previewing?innerHeight-menu.top:0)
   shadow.position.y=.016
   const h=profile.dimensions[1]*.49
-  const distance=profile.dimensions[2]/2+Math.max(2.75,innerHeight*5.65/(innerWidth-left),innerHeight*2.5/(innerHeight-bottom))
+  const distance=profile.dimensions[2]/2+Math.max(2.75,innerHeight*5.65/innerWidth)
   // Reverse along the same arc if Stop is pressed before the move finishes.
-  const rear=engineRunning&&!paintMenu.previewing
-  garageCameraProgress=T.MathUtils.clamp(garageCameraProgress+(rear?1:-1)*elapsed/1.8,0,1)
+  garageCameraProgress=T.MathUtils.clamp(garageCameraProgress+(engineRunning?1:-1)*elapsed/1.8,0,1)
   const blend=T.MathUtils.smoothstep(garageCameraProgress,0,1)
   const angle=facing+previewAngle*(1-blend)
   const radius=T.MathUtils.lerp(distance,7.3,blend)
   const cameraY=T.MathUtils.lerp(h+1,3.8+eye[1]-1.098,blend)
   camera.fov=T.MathUtils.lerp(48,62,blend)
-  camera.setViewOffset(innerWidth,innerHeight,-left/2*(1-blend),bottom/2*(1-blend),innerWidth,innerHeight)
+  camera.updateProjectionMatrix()
   camera.position.set(px+radius*Math.sin(angle),cameraY+floorY,pz+radius*Math.cos(angle))
   camera.lookAt(px-7.3*Math.sin(facing)*blend**3,floorY+T.MathUtils.lerp(h,.65,blend),pz-7.3*Math.cos(facing)*blend**3)
-  if(introActive)flyIn(elapsed,px,floorY,pz,distance,h+1,h,left)
+  if(introActive)flyIn(elapsed,px,floorY,pz,distance,h+1,h)
   reflections.update(car.position)
   tashkentLoose.update(dt,car)
   renderer.render(scene,camera)
@@ -890,8 +892,6 @@ function frame(){
  tashkentLoose.update(dt,car)
  light.position.copy(car.position).addScaledVector(sunward,6)
  light.target.position.copy(car.position)
- const atGarage=inGarage(x,z)
- if(garageControls.hidden===atGarage)garageControls.hidden=!atGarage
  shadow.position.y=.016
  shadow.visible=Math.abs(base-elevation(centreX,centreZ))<.08 && car.quaternion.x**2+car.quaternion.z**2<.02
  if(inside){
@@ -905,9 +905,9 @@ function frame(){
   camera.rotateX(-.175+tilt+.02*rig.surge)
   camera.rotateZ(-.026*rig.bank)
  }else{
- const inspecting=paintMenu.previewing||dragX!==null||Math.abs(orbit)>.01
+ const inspecting=dragX!==null||Math.abs(orbit)>.01
  zoom=T.MathUtils.damp(zoom,inspecting?1:0,9,dt)
- let d=7.3-(paintMenu.previewing?2.05:2.75)*zoom+.34*rig.surge*(1-zoom)
+ let d=7.3-2.75*zoom+.34*rig.surge*(1-zoom)
  // Only walls within reach of the camera arm are worth testing along it.
  const walls=buildings.filter(b=>Math.abs(centreX-b.x)<(b.w??22)/2+8&&Math.abs(centreZ-b.z)<(b.d??22)/2+8)
  for(let i=1;i<=d;i+=.25){
@@ -917,7 +917,7 @@ function frame(){
  d=rig.distance
  camera.position.set(centreX+d*sx,(3.8-2.31*zoom+(eye[1]-1.098))+base,centreZ+d*cz)
  const look=d*(1-zoom)
- camera.lookAt(centreX-look*sx,(paintMenu.previewing ? .25 : .65)+base,centreZ-look*cz)
+ camera.lookAt(centreX-look*sx,.65+base,centreZ-look*cz)
  camera.rotateZ(-.027*rig.bank*(1-zoom))
  }
  // The start camera follows the live car, even if the driver accelerates immediately.
@@ -925,14 +925,12 @@ function frame(){
   garageCameraProgress=Math.min(1,garageCameraProgress+elapsed*(speed>.2?2:1/1.8))
   const t=T.MathUtils.smoothstep(garageCameraProgress,0,1)
   const h=profile.dimensions[1]*.49
-  const left=innerWidth<=560?0:document.getElementById('choice').getBoundingClientRect().right
-  const start=profile.dimensions[2]/2+Math.max(2.75,innerHeight*5.65/(innerWidth-left))
+  const start=profile.dimensions[2]/2+Math.max(2.75,innerHeight*5.65/innerWidth)
   const angle=view+previewAngle*(1-t),radius=T.MathUtils.lerp(start,rig.distance,t)
   camera.fov=T.MathUtils.lerp(48,camera.fov,t)
-  camera.setViewOffset(innerWidth,innerHeight,-left/2*(1-t),0,innerWidth,innerHeight)
+  camera.updateProjectionMatrix()
   camera.position.set(centreX+radius*Math.sin(angle),T.MathUtils.lerp(h+1+base,camera.position.y,t),centreZ+radius*Math.cos(angle))
   camera.lookAt(centreX-sx*rig.distance*t**3,T.MathUtils.lerp(h,.65, t)+base,centreZ-cz*rig.distance*t**3)
-  if(t===1)camera.clearViewOffset()
  }
  if(shake>.005){
   camera.translateX((Math.random()-.5)*.25*shake)
@@ -981,6 +979,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
   if(Date.now()-Number(sessionStorage.getItem('neonReload')||0)<120000)return
   sessionStorage.setItem('neonReload',Date.now())
  }catch{return}
+ location.hash='go'
  location.reload()
 })
 warmUp()

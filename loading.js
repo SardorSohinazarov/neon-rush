@@ -5,9 +5,10 @@ const carThumb=code=>code+(code==='cobalt'||code==='gentra'?'-thumb.png':'-thumb
 const pause=ms=>new Promise(done=>setTimeout(done,ms))
 // Two frames, so that the picture is really on the screen. A hidden tab draws no frames.
 const nextPaint=()=>Promise.race([pause(500),new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(done))))])
-function showLoading(profile){
+// view: a picture of the car as it stood in the menu.
+function showLoading(profile,view){
  const arrival=document.getElementById('arrival'),picture=arrival.querySelector('img')
- picture.src=carThumb(Object.keys(profiles).find(k=>profiles[k]===profile))
+ picture.src=view||carThumb(Object.keys(profiles).find(k=>profiles[k]===profile))
  arrival.querySelector('#loadingCar').textContent=profile.name
  arrival.querySelector('button').hidden=true
  arrival.classList.remove('fly')

@@ -423,7 +423,8 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  const lap=document.createElement('div')
  lap.style.cssText='position:absolute;width:100%;height:100%'
  const route=document.createElement('canvas'),spot=document.createElement('div')
- route.width=route.height=384
+ route.width=mini.width;route.height=mini.height
+ lap.style.width=100*wide/size+'%';lap.style.height=100*high/size+'%'
  route.style.cssText='position:absolute;inset:0;width:100%'
  spot.style.cssText='position:absolute;width:11px;height:11px;border-radius:50%;background:#ffd23f;border:2px solid #111;transform:translate(-50%,-50%)'
  route.hidden=spot.hidden=true
@@ -452,30 +453,40 @@ function buildTashkent({T,scene,block,buildings,renderer,terrain}){
  }
  function raceMap(points){
   const g=route.getContext('2d')
-  g.scale(384/size,384/size);g.translate(-x0,-z0);g.lineJoin='round'
+  g.scale(384/size,384/size);g.translate(-west,-z0);g.lineJoin='round'
   g.beginPath()
   for(const p of points)g.lineTo(p.x,p.z)
   g.closePath()
-  for(const [color,width] of [['#111',34],['#ffb02e',20]]){g.strokeStyle=color;g.lineWidth=width;g.stroke()}
+  for(const [color,width] of [['#111',30],['#ffb02e',16]]){g.strokeStyle=color;g.lineWidth=width;g.stroke()}
   const [a,b]=points
   g.strokeStyle='#fff';g.lineWidth=16;g.beginPath()
   for(const k of [-28,28])g.lineTo(a.x-(b.z-a.z)/Math.hypot(b.x-a.x,b.z-a.z)*k,a.z+(b.x-a.x)/Math.hypot(b.x-a.x,b.z-a.z)*k)
   g.stroke()
+  const at=(e,p)=>{e.style.left=100*(p.x-west)/wide+'%';e.style.top=100*(p.z-z0)/high+'%'},dots=[]
   return {
-   show(on){route.hidden=!on;if(!on)spot.hidden=true},
+   show(on){route.hidden=!on;if(!on){spot.hidden=true;for(const d of dots)d.hidden=true}},
+   // The opponents, in their colours.
+   cars(list){
+    while(dots.length<list.length){
+     const d=document.createElement('div')
+     d.style.cssText='position:absolute;width:9px;height:9px;border-radius:50%;border:1.5px solid #fff;transform:translate(-50%,-50%)'
+     lap.append(d);dots.push(d)
+    }
+    dots.forEach((d,i)=>{const c=list[i];d.hidden=!c?.live;if(c?.live){d.style.background='#'+c.paint.getHexString();at(d,c)}})
+   },
    mark(p){
     spot.hidden=!p
-    if(p){spot.style.left=100*(p.x-x0)/size+'%';spot.style.top=100*(p.z-z0)/size+'%'}
+    if(p)at(spot,p)
    }
   }
  }
  return {curbHeight,raceMap,updateCityMap(x,z,yaw,parked){
   // The garage buttons use the same corner of the screen.
-  hud.hidden=parked||document.body.classList.contains('painting')||Math.abs(x-garage.x)<11&&Math.abs(z-garage.z)<11
+  hud.hidden=parked||Math.abs(x-garage.x)<11&&Math.abs(z-garage.z)<11
   if(hud.hidden)return
   const left=Math.max(west,Math.min(x0,x-70)),top=Math.min(south-size,Math.max(z0,z+70-size))
   mini.style.left=100*(west-left)/size+'%';mini.style.top=100*(z0-top)/size+'%'
-  lap.style.left=100*(x0-left)/size+'%';lap.style.top=100*(z0-top)/size+'%'
+  lap.style.left=100*(west-left)/size+'%';lap.style.top=100*(z0-top)/size+'%'
   arrow.style.left=100*(x-left)/size+'%'
   arrow.style.top=100*(z-top)/size+'%'
   arrow.style.transform='translate(-50%,-50%) rotate('+-yaw+'rad)'
