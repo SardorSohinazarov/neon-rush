@@ -166,7 +166,7 @@ const loadingShown=showLoading(selectPhysics())
 <section id="quality" aria-label="Tasvir sifati" hidden>Tasvir sifati<div></div><p></p></section>
 <header>NEON <b>RUSH</b><small id="mapTitle">01 / TOSHKENT CITY</small></header>
 <a id="credit" hidden href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-<footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <b>G</b> Sifat　 <b>R</b> Tiklash</footer>
+<footer><b>W S</b> Gaz / tormoz　 <b>A D</b> Rul　 <b>SPACE</b> Drift　 <b>M</b> Avto / qo‘lda　 <b>Q E</b> Uzatma　 <b>C</b> Kamera　 <b>SICHQONCHA</b> Atrofga qarash　 <b>G</b> Sifat　 <b>R</b> Tiklash　 <b>P</b> Poyga</footer>
 <aside><small id="transmission"></small><b id="drift" hidden>DRIFT</b><br><strong id="speed">000</strong> KM/H<div id="bar"></div></aside>
 <script>
 // Nothing heavy starts before the loading screen is visible: reading the car and building the city
@@ -208,12 +208,12 @@ Promise.all([loadingShown,firstPaint()]).then(nextPaint).then(()=>{
   'traffic-cars.data.js?v=cars5',
   'tashkent-parked.js?v=1',
   'tashkent-bus.js?v=1',
-  'tashkent-traffic.js?v=tunnel1',
+  'tashkent-traffic.js?v=race2',
   'tashkent-around.data.js?v=2',
   'tashkent-stadium.js?v=3',
   'tashkent-landmarks.js?v=1',
   'tashkent-around.js?v=tunnel1',
-  'tashkent.js?v=tunnel1',
+  'tashkent.js?v=race2',
   'vehicle.js?v=tunnel1',
   'performance.js?v=9',
   ...(map.data?[map.data+'?v=relief1','tashkent-tunnel.js?v=1','tashkent-park.js?v=loose1']:[]),
@@ -227,7 +227,9 @@ Promise.all([loadingShown,firstPaint()]).then(nextPaint).then(()=>{
   'lake.js?v=main1',
   'congress.js',
   'car-reflections.js?v=1',
-  'game.js?v=tunnel1'
+  'race-track.data.js?v=1',
+  'race.js?v=1',
+  'game.js?v=race2'
  ]
  for(const src of files){
   const script=document.createElement('script')

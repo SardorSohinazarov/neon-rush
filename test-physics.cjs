@@ -1,12 +1,13 @@
 const fs=require('fs'),vm=require('vm'),T=require('./three.min.js')
 const read=file=>fs.readFileSync(__dirname+'/'+file+'.js','utf8')
 const game=read('game')
-const src=['tashkent.data','tashkent-terrain','tashkent-kerb','tashkent-asphalt','tashkent-roughness','cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
+const src=['tashkent.data','tashkent-tunnel','tashkent-terrain','tashkent-kerb','tashkent-asphalt','tashkent-roughness','cannon','profiles','garage','powertrain','vehicle'].map(read).join('\n')+game.slice(game.indexOf('function steerAngle'),game.indexOf('// City blocks'))
 const motion=game.slice(game.indexOf('const physicsStep='),game.indexOf('const rig='))
 const advance=game.slice(game.indexOf(' accumulator+=dt'),game.indexOf(' collisionEffects(dt)',game.indexOf(' accumulator+=dt')))
-for(const id of ['gentra','cobalt','agera','malibu','g63'])vm.runInNewContext(src+'\n'+motion+'\nfunction advanceFrame(dt){'+advance+'\n}\n'+game.slice(game.indexOf('function press(e)'),game.indexOf('function release(code)'))+'\n'+run.toString().replace('function run(){','').trim().slice(0,-1),{T,THREE:T,id,console,assert:require('node:assert')})
+const chosen=process.argv.slice(2)
+for(const id of chosen.length?chosen:['gentra','cobalt','agera','malibu','g63'])vm.runInNewContext(src+'\n'+motion+'\nfunction advanceFrame(dt){'+advance+'\n}\n'+game.slice(game.indexOf('function press(e)'),game.indexOf('function release(code)'))+'\n'+run.toString().replace('function run(){','').trim().slice(0,-1),{T,THREE:T,id,console,assert:require('node:assert')})
 function run(){
- const repairs=[],parked=false,reshape=value=>repairs.push(value)
+ const repairs=[],parked=false,reshape=value=>repairs.push(value),race={waiting:false,active:false,update(){}}
  const profile=profiles[id]
  console.log(id)
  let limit=660; const buildings=[{x:80,z:-100,h:25}],cube=new T.BoxGeometry(),scene=new T.Scene(),keys=new Set()
