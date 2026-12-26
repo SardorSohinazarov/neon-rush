@@ -6,25 +6,31 @@ const tashkentKerb={
  // Distance to the edge of the streets for every place of the map, -2..2 m, so that the shader of the
  // ground around can leave the streets out. Red: street level. Green: down in the underpasses.
  mask(T,{roads,zone,reach,small}){
-  const N=small?1536:3072,data=new Uint8Array(N*N*2).fill(255),texel=2*reach/N
+  // Below the map, in the same picture, lies the avenue behind the south underpass.
+  const N=small?1536:3072,texel=2*reach/N,[west,,top,bottom]=tashkentTunnel.box
+  const parts=[{x:-reach,z:-reach,rows:N+2,from:0},{x:west,z:top-2*texel,rows:Math.ceil((bottom-top)/texel)+4,from:N+2}],H=parts[0].rows+parts[1].rows
+  const data=new Uint8Array(N*H*2).fill(255)
+  // Where a place lies in the picture, for the shaders: the end of the west and the north, share of a metre.
+  this.frame=parts.map(q=>[[q.x,q.z-q.from*texel],[1/(N*texel),1/(H*texel)]])
+  for(const part of parts)
   for(const road of roads){
    if(road.kind==='service')continue
    for(let i=1;i<road.p.length;i++){
     const a=road.p[i-1],b=road.p[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz
     if(!l)continue
-    const far=Math.max(a[2],b[2])/2+2,cells=k=>[Math.max(0,Math.floor((Math.min(a[k],b[k])-far+reach)/texel)),Math.min(N-1,Math.ceil((Math.max(a[k],b[k])+far+reach)/texel))]
-    const [i0,i1]=cells(0),[j0,j1]=cells(1)
+    const far=Math.max(a[2],b[2])/2+2,cells=(k,o,n)=>[Math.max(0,Math.floor((Math.min(a[k],b[k])-far-o)/texel)),Math.min(n-1,Math.ceil((Math.max(a[k],b[k])+far-o)/texel))]
+    const [i0,i1]=cells(0,part.x,N),[j0,j1]=cells(1,part.z,part.rows)
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
-     const x=(i+.5)*texel-reach,z=(j+.5)*texel-reach,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l))
+     const x=(i+.5)*texel+part.x,z=(j+.5)*texel+part.z,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l))
      const e=Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)-(a[2]+(b[2]-a[2])*t)/2
      if(e>=2)continue
-     const v=Math.max(0,Math.round((e/4+.5)*255)),k=2*(j*N+i),q=road.deep?zone(x,z):null,below=q&&road.deep&q.bit
+     const v=Math.max(0,Math.round((e/4+.5)*255)),k=2*((j+part.from)*N+i),q=road.deep?zone(x,z):null,below=q&&road.deep&q.bit
      if(!below||q.open)data[k]=Math.min(data[k],v)
-     if(road.deep)data[k+1]=Math.min(data[k+1],v)
+     if(below||road.deep&&!q)data[k+1]=Math.min(data[k+1],v)
     }
    }
   }
-  const map=new T.DataTexture(data,N,N,T.RGFormat)
+  const map=new T.DataTexture(data,N,H,T.RGFormat)
   map.minFilter=map.magFilter=T.LinearFilter;map.unpackAlignment=1;map.needsUpdate=true
   map.onUpdate=()=>{map.image.data=null;map.onUpdate=null}
   return map
@@ -74,7 +80,7 @@ const tashkentKerb={
     const finish=()=>{if(run)emit(run,ground);run=null}
     const state=p=>{
      const x=p.x+p.nx*.1,z=p.z+p.nz*.1
-     if(Math.max(Math.abs(x),Math.abs(z))>limit+1)return null
+     if(Math.max(Math.abs(x),Math.abs(z))>limit+1&&!tashkentTunnel.inside(x,z))return null
      const q=border(x,z,road)
      return q.e<.06?null:q.open
     }

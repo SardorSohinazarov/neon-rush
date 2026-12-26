@@ -694,7 +694,7 @@ onblur=()=>{
 }
 const held=(a,b)=>Number(keys.has(a)||keys.has(b))
 function blocked(X,Z,r,list=buildings){
- return Math.max(Math.abs(X),Math.abs(Z))+r>=limit ||
+ return terrain.outside(X,Z,r) ||
  list.some(b=>!b.overhead&&!b.broken&&Math.abs(X-b.x)<(b.w??22)/2+r && Math.abs(Z-b.z)<(b.d??22)/2+r)
 }
 const instruments=interior.screen.getContext('2d')

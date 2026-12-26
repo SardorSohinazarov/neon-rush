@@ -40,7 +40,7 @@ function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevic
   }
   for(let k=i;k<min(line.length,i+4);k++)line[k].room=room
  }
- const rim=q=>max(abs(q.x),abs(q.z))>RIM
+ const rim=q=>max(abs(q.x),abs(q.z))>RIM&&!tashkentTunnel.passes(q.x,q.z)
  function closest(line,x,z){
   let best=Infinity,s=0
   line.forEach((q,i)=>{const d=hypot(q.x-x,q.z-z);if(d<best){best=d;s=i}})
@@ -663,7 +663,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    const x=b.position.x,z=b.position.z
    // Walls stop it; the body itself only knows other cars.
    const nose=car.L/2-.3,zone=terrain.zone(car.x,car.z),deep=car.y<terrain.surface(car.x,car.z)-1.5
-   const wall=[-nose,0,nose].some(o=>within(x+f*o,z+g*o,car.y,car)||deep&&!terrain.zone(x+f*o,z+g*o))||!deep&&terrain.zone(x,z)?.open&&!zone?.open||max(abs(x),abs(z))>657
+   const wall=[-nose,0,nose].some(o=>within(x+f*o,z+g*o,car.y,car)||deep&&!terrain.zone(x+f*o,z+g*o))||!deep&&terrain.zone(x,z)?.open&&!zone?.open||terrain.outside(x,z,3)
    if(wall){w.set(-w.x*.15,0,-w.z*.15);a.set(0,a.y*.4,0);b.position.x=car.x;b.position.z=car.z}
    else{car.x=x;car.z=z}
    car.y=deep||terrain.zone(car.x,car.z)?.open?terrain.road(car.x,car.z,3):terrain.road(car.x,car.z)

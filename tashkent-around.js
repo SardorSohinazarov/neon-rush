@@ -23,7 +23,17 @@ function paintTashkentAround({layer,asphalt,grass}){
  // The streets go over the rounded ends of those inside the map, so this part is painted later.
  return ()=>{
   const tar=layer(asphalt,6,0x87888c)
-  for(const [w,,q] of roads)tar.ribbon(shape(q).map(p=>[...p,w]))
+  for(const [w,,q] of roads){
+   // Bunyodkor avenue behind the south underpass is one of the streets that can be driven.
+   let run=[]
+   const end=()=>{if(run.length>1)tar.ribbon(run);run=[]}
+   shape(q).forEach((p,i,all)=>{
+    const a=all[i-1]
+    if(a&&tashkentTunnel.inside((a[0]+p[0])/2,(a[1]+p[1])/2))end()
+    run.push([...p,w])
+   })
+   end()
+  }
   tar.done()
  }
 }
@@ -118,6 +128,7 @@ function buildTashkentAround({T,scene,surface,buildings,renderer,small=false}){
  for(const p of [...built,...others,...tashkentStadium.taken,...tashkentLandmarks.taken]){trace(p,true);d.fill();d.stroke()}
  for(const [w,,q] of tashkentAround.roads){d.lineWidth=w+4;trace(shape(q));d.stroke()}
  for(const [w,p] of tashkentStadium.lanes){d.lineWidth=w+4;trace(p);d.stroke()}
+ d.lineWidth=4;trace(tashkentTunnel.edge,true);d.fill();d.stroke()
  for(const [line,q] of tashkentAround.water){d.lineWidth=line?14:4;trace(shape(q),!line);if(!line)d.fill();d.stroke()}
  const taken=d.getImageData(0,0,n,n).data,spots=[]
  const plant=(x,z,h)=>{

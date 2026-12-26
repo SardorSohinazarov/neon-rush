@@ -178,13 +178,13 @@ Promise.all([loadingShown,firstPaint()]).then(nextPaint).then(()=>{
   'cannon.js',
   'engine-sound.js?v=1',
   'powertrain.js?v=gentra1',
-  'tashkent-terrain.js?v=rough1',
+  'tashkent-terrain.js?v=tunnel1',
   'city-shade.js?v=1',
-  'tashkent-kerb.js?v=memory1',
-  'tashkent-ground.js?v=memory1',
+  'tashkent-kerb.js?v=tunnel1',
+  'tashkent-ground.js?v=tunnel1',
   'tashkent-roughness.js?v=1',
   'tashkent-asphalt.js?v=rough1',
-  'tashkent-loose.js?v=1',
+  'tashkent-loose.js?v=tunnel1',
   'tashkent-kit.js?v=loose1',
   'tashkent-nest.js?v=kit1',
   'tashkent-hilton.js?v=kit1',
@@ -208,15 +208,15 @@ Promise.all([loadingShown,firstPaint()]).then(nextPaint).then(()=>{
   'traffic-cars.data.js?v=cars5',
   'tashkent-parked.js?v=1',
   'tashkent-bus.js?v=1',
-  'tashkent-traffic.js?v=loose1',
+  'tashkent-traffic.js?v=tunnel1',
   'tashkent-around.data.js?v=2',
   'tashkent-stadium.js?v=3',
   'tashkent-landmarks.js?v=1',
-  'tashkent-around.js?v=landmarks1',
-  'tashkent.js?v=metro1',
-  'vehicle.js?v=loose1',
+  'tashkent-around.js?v=tunnel1',
+  'tashkent.js?v=tunnel1',
+  'vehicle.js?v=tunnel1',
   'performance.js?v=9',
-  ...(map.data?[map.data+'?v=relief1','tashkent-park.js?v=loose1']:[]),
+  ...(map.data?[map.data+'?v=relief1','tashkent-tunnel.js?v=1','tashkent-park.js?v=loose1']:[]),
   // View from above for testing the map. Never loaded on the published site.
   ...(location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname)?['local-view.js']:[]),
   (['g63','malibu','cobalt','gentra'].includes(id)?id:'chimera')+'.data.js?v=gentra5',
@@ -227,7 +227,7 @@ Promise.all([loadingShown,firstPaint()]).then(nextPaint).then(()=>{
   'lake.js?v=main1',
   'congress.js',
   'car-reflections.js?v=1',
-  'game.js?v=loading2'
+  'game.js?v=tunnel1'
  ]
  for(const src of files){
   const script=document.createElement('script')
