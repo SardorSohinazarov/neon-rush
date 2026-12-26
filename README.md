@@ -1,4 +1,4 @@
-# Neon Rush
+# Gazini bos
 
 O‘yin WebGL ishlaydigan brauzer talab qiladi. Kompyuterda index.html faylini Chrome yoki Edge bilan oching.
 
@@ -31,7 +31,7 @@ Yangi mashina: `profiles.js` ga fizikasi, `menu.js` dagi `menuCars` ga nomi va o
 
 ## Koenigsegg Agera RS (archived exterior)
 [Koenigsegg Agera RS](https://sketchfab.com/3d-models/koenigsegg-agera-rs-a30e098257254fcfa1323f2841e26d13) by [RongstadJ](https://sketchfab.com/RongstadJ), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-Adapted for Neon Rush with compressed textures, rescaled geometry, articulated wheels and spoiler, and brake lighting.
+Adapted for Gazini bos with compressed textures, rescaled geometry, articulated wheels and spoiler, and brake lighting.
 Rebuild the offline asset with Node and sharp installed using `node pack-agera.cjs koenigsegg_agera_rs.glb`.
 
 ## Toshkent City xaritasi

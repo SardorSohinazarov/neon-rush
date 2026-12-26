@@ -1,6 +1,6 @@
 # Toshkent City: hamma chatlar uchun umumiy qoidalar
 
-Neon Rush o'yinining asosiy xaritasi Toshkent City'ni (eski Codex xaritasi o'chirilgan, bu yagona xarita, `?map=claude` havolasi ham ishlayveradi) bir nechta chat birga quryapti. O'yin brauzerda ishlaydi (Three.js r160 + cannon-es, oddiy `<script>` fayllar, `file://` orqali ham ochilishi shart). Eng muhimi: haqiqiy hayotga o'xshashlik va haydash hissi. Foydalanuvchiga o'zbekcha javob ber.
+Gazini bos o'yinining asosiy xaritasi Toshkent City'ni (eski Codex xaritasi o'chirilgan, bu yagona xarita, `?map=claude` havolasi ham ishlayveradi) bir nechta chat birga quryapti. O'yin brauzerda ishlaydi (Three.js r160 + cannon-es, oddiy `<script>` fayllar, `file://` orqali ham ochilishi shart). Eng muhimi: haqiqiy hayotga o'xshashlik va haydash hissi. Foydalanuvchiga o'zbekcha javob ber.
 
 **Faqat o'zingga berilgan ishni qil.** Tugatgach to'xta va qisqa hisobot ber, boshqa chatning ishini boshlama.
 

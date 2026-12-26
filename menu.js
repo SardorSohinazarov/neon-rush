@@ -134,7 +134,7 @@ function createMenu({tools,carFile}){
  const calmly=matchMedia('(prefers-reduced-motion:reduce)').matches,smooth=calmly?'auto':'smooth'
  root.innerHTML='<style>'+menuStyle+`</style><div id="stage">
  <section class="screen photo" id="home" hidden><div class="in">
-  <h1>NEON RUSH</h1><p class="city">Toshkent City ko‘chalarida</p>
+  <h1>GAZINI BOS</h1><p class="city">Toshkent City ko‘chalarida</p>
   <div class="modes">
    <button class="mode" data-mode="tour"><b>Sayohat</b><span>Shahar bo‘ylab erkin yuring, trafik bilan</span><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11Z"/><circle cx="12" cy="10" r="2.500"/></svg></button>
    <button class="mode r" data-mode="race"><b>Poyga</b><span>5,6 km aylana, tunnel orqali, 0–5 raqib</span><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 21V4h14v10H5M9.700 4v10M14.300 4v10M5 9h14"/></svg></button>
