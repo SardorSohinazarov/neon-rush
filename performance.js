@@ -120,7 +120,6 @@ function qualityMenu(quality,renderer){
   info.textContent=c.width+' × '+c.height+' · '+(quality.fps||'–')+' FPS'
  }
  function toggle(){menu.hidden=!menu.hidden;refresh()}
- for(const b of document.querySelectorAll('[data-quality]'))b.onclick=()=>{toggle();b.blur()}
  setInterval(()=>{if(!menu.hidden)refresh()},500)
  return toggle
 }

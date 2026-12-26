@@ -136,7 +136,7 @@ function buildLake(T,scene,terrain,buildings,day,limit){
  return function updateLake(audio,on,x,z){
   if(!audio){clock.value=performance.now()/1000;return}
   if(!bus){
-   bus=audio.createGain();bus.gain.value=0;bus.connect(audio.destination)
+   bus=audio.createGain();bus.gain.value=0;bus.connect(audio.out)
    next=epoch=audio.currentTime
   }
   const now=audio.currentTime

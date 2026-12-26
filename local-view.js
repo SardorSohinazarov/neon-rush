@@ -11,7 +11,6 @@ function setupCityView({T,scene,camera,elevation,limit,car,available,enter}){
 #overview button,#overviewButton{position:fixed;top:14px;padding:9px 13px;color:#fff;background:#100e29d9;border:1px solid #57fff566;border-radius:12px;font:bold 13px Arial;cursor:pointer}
 #overview button{right:max(1.5vw,12px)}
 #overviewButton{right:calc(max(1.5vw,12px) + 105px);z-index:3}
-body.painting #overviewButton{display:none}
 body.overview>:not(canvas):not(#overview):not(#credit){visibility:hidden!important}`
  document.head.append(style)
  const button=document.createElement('button')

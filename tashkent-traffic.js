@@ -4,7 +4,8 @@
 // with the green city buses of tashkent-bus.js among them.
 // How often each car and colour is met, and how people drive, is a guess.
 // clear(true) empties the streets of moving cars, as for a race; clear(false) lets them come back.
-const tashkentTraffic={update(){},clear(){},cars:[],routes:[],parked:[]}
+// race(route,list,person) puts the opponents of race-rivals.js on the road, race(null) takes them away.
+const tashkentTraffic={update(){},clear(){},race(){return []},cars:[],routes:[],parked:[]}
 
 function buildTashkentTraffic({T,scene,terrain,buildings,small=typeof touchDevice!=='undefined'&&touchDevice}){
  if(typeof trafficCars==='undefined')return
@@ -609,7 +610,15 @@ vec3 turnWheel(vec3 p,vec3 o){
    const other=cars.find(c=>c.live&&c.body===e.body)??parked.find(c=>c.body===e.body)
    if(e.body!==player.chassis&&!other?.crashed)return
    const hard=abs(e.contact.getImpactVelocityAlongNormal())
-   car.force=0;car.rest=0
+   if(car.racer&&!car.crashed&&hard<2.5&&e.body===player.chassis){
+    // Racing drivers do not stop for a light touch. They make room or lift off.
+    const x=player.x-car.x,z=player.z-car.z,ahead=x*car.dx+z*car.dz,beside=z*car.dx-x*car.dz
+    if(abs(ahead)<car.L*.75)car.slip=beside>0?-1.4:1.4
+    else if(ahead>0)car.v=min(car.v,max(0,player.v-.5))
+    else car.v+=hard*.3
+    return
+   }
+   car.force=0;car.rest=0;car.down=0
    if(!car.crashed)car.blow=0
    car.crashed=true
    car.blow=max(car.blow,hard)
@@ -677,6 +686,7 @@ vec3 turnWheel(vec3 p,vec3 o){
   car.push=0;car.side=car.shift;car.slip=0;springs(car,0,0,dt)
   car.rest=car.v<.15?car.rest+dt:0
   if(car.parked)return
+  if(car.racer)return regain(car,dt)
   if(car.rest>3.5&&car.blow<5){
    // Back onto the path from where it was pushed to, if that is close enough.
    const r=car.route
@@ -689,6 +699,23 @@ vec3 turnWheel(vec3 p,vec3 o){
     car.errX=car.x-spot.x;car.errZ=car.z-spot.z;car.errYaw=turned
    }
   }
+ }
+ // An opponent in a race drives on as soon as it has the car in hand again.
+ function regain(car,dt){
+  const r=car.route
+  let best=Infinity,s=floor(car.s)
+  for(let i=max(1,s-50),end=min(r.n-2,s+70);i<=end;i++){const d=(r.x[i]-car.x)**2+(r.z[i]-car.z)**2;if(d<best){best=d;s=i}}
+  const x=car.x-r.x[s],z=car.z-r.z[s],side=z*r.dx[s]-x*r.dz[s],turned=wrap(car.yaw-atan2(-r.dx[s],-r.dz[s]))
+  // Where it lies, for those who have to get past.
+  car.s=s+clamp(x*r.dx[s]+z*r.dz[s],-.9,.9);car.shift=car.side=side
+  car.down=(car.down??0)+dt
+  const [lo,hi]=car.racer.bounds(car,car.s),rolling=car.down>.45&&abs(turned)<.45&&car.v>3&&side>lo-1.5&&side<hi+1.5
+  if(!rolling&&car.rest<.9)return
+  Object.assign(car,{crashed:false,blow:0,rest:0,push:0,slip:0,v:rolling?car.v*cos(turned):0,shift:clamp(side,lo,hi),errYaw:turned})
+  car.side=car.shift
+  spotOf(car,car.s,spot)
+  car.errX=car.x-spot.x;car.errZ=car.z-spot.z
+  car.racer.shaken()
  }
  // The body on its springs: nose down under braking, leaning out of a bend, with a little rebound.
  function springs(car,forward,side,dt){
@@ -714,6 +741,11 @@ vec3 turnWheel(vec3 p,vec3 o){
   if(car.v<.05)car.slip=0
   car.shift+=car.slip*dt
   if(!car.side&&abs(car.shift)<.02&&abs(car.slip)<.02)car.shift=car.slip=0
+  settle(car,before,facing,step,aim,dt)
+ }
+ // Where the car is after a step, which way it points and how it leans.
+ function settle(car,before,facing,step,aim,dt){
+  const r=car.route
   seat(car,car.s,car)
   if(car.errX||car.errZ||car.errYaw){
    const k=Math.exp(-step*.22)
@@ -733,7 +765,39 @@ vec3 turnWheel(vec3 p,vec3 o){
  let empty=false
  tashkentTraffic.clear=on=>{
   empty=on
-  if(on)for(const car of cars)if(car.live)remove(car)
+  if(on)for(const car of cars)if(car.live&&!car.racer)remove(car)
+ }
+ // --- Opponents in a race: cars like the others, with a driver from race-rivals.js.
+ const racers=[]
+ let person=null
+ tashkentTraffic.race=(route,list=[],who=null)=>{
+  for(const car of racers){if(car.live)remove(car);cars.splice(cars.indexOf(car),1)}
+  racers.length=0;person=who
+  if(!route)return racers
+  for(const [i,{id,s,side,paint,driver}] of list.entries()){
+   const kind=kinds.find(k=>k.id===id)
+   if(!kind)continue
+   const car={id:'racer'+i,live:true,body:null,racer:driver,kind,route,s,L:kind.L,W:kind.W,side,shift:side,v:0,slip:0,push:0,force:0,age:9,mark:i*1.7,spin:0,steer:0,brake:0,dive:0,diveV:0,lean:0,leanV:0,
+    crashed:false,blow:0,rest:0,down:0,stuck:0,errX:0,errZ:0,errYaw:0,yaw:undefined,paint:new T.Color(paint)}
+   seat(car,s,car)
+   car.yaw=atan2(-car.dx,-car.dz)
+   cars.push(car);racers.push(car)
+  }
+  return racers
+ }
+ // The player as the opponents see them: how far along the lap, how far to the side, how much in the way.
+ function seenPlayer(){
+  const p=person?.()
+  if(!p)return null
+  const i=clamp(floor(p.s),0,racers[0].route.n-1),r=racers[0].route,c=abs(player.fx*r.dx[i]+player.fz*r.dz[i]),q=sqrt(max(0,1-c*c))
+  return {...p,y:player.y,W:player.W*c+player.L*q,L:player.L*c+player.W*q}
+ }
+ function race(car,dt,others){
+  const before=car.v,facing=car.yaw,{step,aim}=car.racer.step(car,dt,others.filter(o=>o!==car&&o.live!==false&&abs(o.y-car.y)<3))
+  settle(car,before,facing,step,aim,dt)
+  // The road falls to its sides, and opponents use all of it.
+  car.y=terrain.road(car.x,car.z,car.route.deep[floor(car.s)])
+  if(car.racer.gone)remove(car)
  }
  // Called once per frame, before the physics steps of that frame.
  // eye: the camera, when it is not with the player (view from above).
@@ -750,17 +814,24 @@ vec3 turnWheel(vec3 p,vec3 o){
   player.chassis=chassis;player.material=chassis.material;world=chassis.world
   if(!cars.length&&routes.length)for(let i=0;i<COUNT;i++){const car={id:i,live:false,body:null};place(car,true);cars.push(car)}
   tick++
+  const others=racers.length?[seenPlayer(),...racers].filter(Boolean):null
   for(const [i,car] of cars.entries()){
+   if(car.racer&&!car.live)continue
    // An empty place is tried again a few times a second.
    if(!car.live){if(!empty&&(tick+i)%15===0)place(car,false);continue}
    car.age+=dt
    const d=hypot(car.x-player.x,car.z-player.z)
    const hidden=d>170||d>75&&(car.x-player.x)*player.fx+(car.z-player.z)*player.fz<0
-   if(d>FAR||car.s>car.route.n-2.5||hidden&&(car.crashed&&car.rest>8||car.stuck>45||car.caught&&car.stuck>15)){remove(car);continue}
+   if(!car.racer&&(d>FAR||car.s>car.route.n-2.5||hidden&&(car.crashed&&car.rest>8||car.stuck>45||car.caught&&car.stuck>15))){remove(car);continue}
    const close=d<NEAR+car.L/2&&abs(car.y-player.y)<5
    if(close&&!car.body)embody(car)
    else if(car.body&&d>NEAR+20){world.removeBody(car.body);car.body=null}
    if(car.crashed){slideOn(car,dt);continue}
+   if(car.racer){
+    if(car.body)setBody(car)
+    race(car,dt,others)
+    continue
+   }
    if((tick+i)%(d>200?6:3)===0)decide(car)
    // The body starts this frame where the car is and moves on with it during the physics steps.
    if(car.body)setBody(car)
@@ -786,7 +857,7 @@ vec3 turnWheel(vec3 p,vec3 o){
    const shown=min(1,car.age/1.2,car.crashed?1:max(0,min(car.s-3,r.n-4-car.s)/22),max(0,(FAR-d)/25))
    const slowing=!car.crashed&&(car.push<-.9||car.v<.2)
    car.brake+=((slowing?1:0)-car.brake)*min(1,dt*14)
-   const change=car.side-car.shift,way=car.crashed?0:car.leaving?-1:abs(change)>.5?change:r.turn[clamp(floor(car.s),0,r.n-1)]
+   const change=car.side-car.shift,way=car.crashed||car.racer?0:car.leaving?-1:abs(change)>.5?change:r.turn[clamp(floor(car.s),0,r.n-1)]
    signs.setXYZW(i,car.brake,car.crashed||way<0?flash:0,car.crashed||way>0?flash:0,shown)
    rolling.setXYZW(i,car.spin,car.steer,car.dive,car.lean)
    centre.y+=.035

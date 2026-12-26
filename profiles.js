@@ -75,7 +75,8 @@ const profiles={
 for(const p of Object.values(profiles)){
  p.steeringLock=Math.atan(p.wheelbase/(Math.sqrt((p.turnCircle/2)**2-p.wheelbase**2)-p.halfTrack))
 }
+// The menu says which car.
+let selectedCar='gentra'
 function selectPhysics(){
- const id=new URL(location.href).searchParams.get('car')
- return Object.hasOwn(profiles,id)?profiles[id]:profiles.agera
+ return profiles[selectedCar]
 }

@@ -14,12 +14,20 @@ Telefonda saytni ochib, telefonni yoniga burang. Chapdagi strelkalar rulni boshq
 | Q / E | Uzatmani pasaytirish yoki oshirish |
 | G | Tasvir sifati: Avto, 360p, 480p, 720p, 1080p |
 | R | Tiklash |
+| P | Poyga; poyga paytida qaytadan boshlash |
+| Esc | Pauza |
 
 O‘yin salon ichidan boshlanadi. Atrofga qarash yoki tashqi kamerada mashinani aylantirib ko‘rish uchun sichqoncha bilan sudrang.
 
 Xaritani tekshirish uchun: o‘yin shu kompyuterda ochilganda (`index.html` fayli yoki `localhost`) V tugmasi shaharni yuqoridan ko‘rsatadi. Nashr qilingan saytda bu imkoniyat yo‘q. Kodi `local-view.js` da.
 
 Three.js r160 va cannon-es 0.20.0 kutubxonalari loyiha bilan birga tarqatiladi. Litsenziyalar three-LICENSE.txt va cannon-LICENSE.txt fayllarida.
+
+## Menyu
+
+`menu.js`: sayohat yoki poyga, mashina va rang tanlash, pauza, marra jadvali. Shahar faqat **Boshlash** bosilgandan keyin yuklanadi. 3D salon `showroom.js` da: ko‘rilgan mashinalar xotirada turadi, o‘yin boshlanganda esa sahifa yangilanib, xotira shaharga bo‘shatiladi.
+
+Yangi mashina: `profiles.js` ga fizikasi, `menu.js` dagi `menuCars` ga nomi va o‘lchangan tezligi, `<nom>-show.webp` surati qo‘shiladi. Qatordagi o‘rni ko‘rsatkichlaridan o‘zi chiqadi.
 
 ## Koenigsegg Agera RS (archived exterior)
 [Koenigsegg Agera RS](https://sketchfab.com/3d-models/koenigsegg-agera-rs-a30e098257254fcfa1323f2841e26d13) by [RongstadJ](https://sketchfab.com/RongstadJ), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
@@ -64,9 +72,11 @@ Xaritada hali chizilmagan joylar, muhimligi bo‘yicha. To‘liq reja va koordin
 
 ## Poyga
 
-Vaqtga qarshi poyga: garajdagi **Poyga** tugmasi yoki **P** (qaytadan boshlash ham shu), chiqish — **Esc**. Trassa 4 km, soat mili bo‘ylab: Islom Karimov, Furqat, Navoiy, Abay ko‘chalari. Yo‘lda uchta nazorat nuqtasi bor (N1–N3). Trassadan chiqqan mashina o‘sha joyga qaytmaguncha aylana hisoblanmaydi. Poyga vaqtida ko‘chadagi trafik olib turiladi. Har bir mashinaning rekordi brauzerda saqlanadi.
+Bosh menyudan, pauzadan yoki **P** bilan ochiladi; raqiblar soni (0–5) va kuchi (oson, o‘rta, qiyin) tanlanadi. Trassa 5,6 km: Islom Karimov, Abay, Navoiy, Furqat ko‘chalari, Bunyodkor shohko‘chasi ostidagi tunnel, undan keyin qayrilish va yuqoridagi yo‘l bilan qaytish. To‘rtta nazorat nuqtasi bor (N1–N4). Trassadan chiqqan mashina o‘sha joyga qaytmaguncha masofa hisoblanmaydi. Poyga vaqtida ko‘chadagi trafik olib turiladi.
 
-Kodi `race.js` da. Yo‘llar o‘zgarsa, `node build-race.cjs` trassani (`race-track.data.js`) qayta yasaydi, `node test-race.cjs` uni har bir mashina fizikasi bilan aylanib tekshiradi.
+Raqiblar bilan bir aylana yuriladi: siz oxirgi o‘rindan boshlaysiz, ekranda o‘rningiz, xaritada raqiblar, oxirida natijalar jadvali chiqadi. Raqiblar o‘yinchi mashinasi sinfidan olinadi (Gentra–Cobalt, Malibu–G63, Agera). 0 tanlansa, poyga vaqtga qarshi: har bir mashinaning rekordi brauzerda saqlanadi.
+
+Kodi `race.js` da, raqiblarning haydashi `race-rivals.js` da (uch daraja: `raceLevels`). Yo‘llar o‘zgarsa, `node build-race.cjs` trassani (`race-track.data.js`) qayta yasaydi, `node test-race.cjs` uni har bir mashina fizikasi bilan aylanib, `node test-rivals.cjs` esa raqiblarni tekshiradi.
 
 ## Mashina fizikasi
 

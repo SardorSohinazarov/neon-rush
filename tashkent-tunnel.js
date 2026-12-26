@@ -42,8 +42,8 @@ const tashkentTunnel=(()=>{
   // corner of the map, where there is no ground.
   add(10.8,cut([...wide(10.8,[[-634.9,544.8],[-641,549],[-646.5,560],[-648.5,582],[-650,599.5],[-650.5,611]]),...wide(7.4,[[-650.7,627.5],[-651.7,646],[-654.5,660],[-663.5,676.5],[-671,694],[-675.5,702]]),...wide(10.8,[[-684.5,718.5],[-696.5,739.5],[-820,950],[-896,1079],[-924,1126.5],[-971.5,1206.5]])]),"Bunyodkor shoh ko'chasi")
   roads.at(-1).walled={from:roads.at(-1).p.findIndex(q=>q[0]===-684.5),away:EAST.map(v=>-v)}
-  // Slip roads between the avenue and the side roads.
-  add(5.6,[[-835.5,1034.5],[-821.5,1019],[-807,1003.5],[-793,988],[-779.5,970.5],[-769.5,954],[-759.5,938],[-749.5,922],[-739,905.5]])
+  // Slip roads between the avenue and the side roads. The races use the first one, so it has two lanes.
+  add(7.4,[[-835.5,1034.5],[-821.5,1019],[-807,1003.5],[-793,988],[-779.5,970.5],[-769.5,954],[-759.5,938],[-749.5,922],[-739,905.5]])
   add(5.6,[[-825,984],[-839.5,1004],[-853.5,1024],[-867.5,1042.5],[-881.5,1061],[-896,1079]])
   // Two ways to turn round above the tunnel, from side road to side road.
   add(5,[[-645,743.5],[-644.5,740],[-644.5,737],[-645,734.5],[-647,730],[-649.5,725.5],[-653.5,721],[-658,717.5],[-661,716],[-664.5,715],[-667,714],[-671,713.5],[-674.5,713.5],[-678,714.5],[-681,716],[-684.5,718.5]])
@@ -56,8 +56,13 @@ const tashkentTunnel=(()=>{
   }
   const from=nearest(south,at(384,-8)),to=nearest(north,at(384,8)),r=hypot(to[0]-from[0],to[1]-from[1])/2,mid=[(from[0]+to[0])/2,(from[1]+to[1])/2]
   const arc=Array.from({length:13},(_,i)=>{const a=i/12*PI,n=-r*cos(a),t=6+r*sin(a);return [mid[0]+EAST[0]*n+OUT[0]*t,mid[1]+EAST[1]*n+OUT[1]*t]})
-  add(7.4,[from,...arc,to])
+  // Wide enough for two cars side by side, as the races come through here.
+  add(10,[from,...arc,to])
  }
+ // The lane from Navoiy street down to the avenue has room for a second one between the ramp and the side
+ // road; with a single one a race could not get through. The real one is narrower.
+ const lane=roads.find(r=>/^Furqat/.test(r.name)&&r.p.some(q=>hypot(q[0]+484,q[1]+366)<1.5&&q[2]<5))
+ for(const q of lane?.p??[])if(q[2]<7.4)q[2]=7.4
 
  // Along the border: pieces of about four metres with place, length and angle. Not where the map goes on.
  const rim=[]
